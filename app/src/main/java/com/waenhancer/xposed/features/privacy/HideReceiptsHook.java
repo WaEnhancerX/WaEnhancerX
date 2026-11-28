@@ -1040,6 +1040,7 @@ public class HideReceiptsHook extends BaseFeature {
             return true;
         }
         int type = WaMessage.mediaType(message);
+        if (type == -1) return true;
         return (hideVoice && WaMessage.isVoiceNoteType(type))
                 || (hideOnce && WaMessage.isViewOnceType(type));
     }
