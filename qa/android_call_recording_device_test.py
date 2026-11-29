@@ -39,6 +39,9 @@ PRODUCTION = [
     PKG / "xposed/bridge/PreferenceWriteTypePolicy.java",
     PKG / "calls/RecordingOutputFiles.java",
     PKG / "calls/CallRecordingStore.kt",
+    PKG / "calls/CallRecordingFinalizer.kt",
+    PKG / "calls/CallRecordingWriters.java",
+    PKG / "calls/RecordingMedia.java",
     PKG / "config/PreferenceSchema.java",
     PKG / "utils/DeclaredWhatsAppTargets.java",
     PKG / "utils/ContactIdentityPolicy.java",
@@ -167,7 +170,8 @@ public final class ProbeActivity extends Activity {
     String[] names=new File("/proc/"+pid+"/fd").list();return names==null?-1:names.length;}
   private void runCases() throws Exception {
     final String first=token+"-first.m4a",firstId=token+"-a",secondId=token+"-b";
-    final byte[] original="synthetic previous recording bytes".getBytes(StandardCharsets.UTF_8);
+    // An empty moov box: the smallest file the provider accepts as a finished MPEG-4 container.
+    final byte[] original={0,0,0,8,'m','o','o','v'};
     test("shell_rejection_has_no_file",()->check(!new File(directory,"shell-denied-"+token+".m4a").exists(),"shell created file"));
     test("create_write_finish",()->{
       Bundle result=create(first,firstId);write(result,original);

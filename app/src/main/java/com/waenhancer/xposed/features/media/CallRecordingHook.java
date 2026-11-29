@@ -3,6 +3,7 @@ package com.waenhancer.xposed.features.media;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaRecorder;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -59,6 +60,8 @@ public final class CallRecordingHook extends BaseFeature {
     private volatile String outputPath;
     private volatile String outputName;
     private volatile String outputCallId;
+    // Held until the recorder stopped; the provider treats its death as the end of this writer.
+    private volatile Binder writerToken;
 
     public CallRecordingHook(@NonNull Context context, @NonNull ClassLoader classLoader,
                              @NonNull SharedPreferences prefs) {
@@ -77,6 +80,20 @@ public final class CallRecordingHook extends BaseFeature {
             if (installed) return;
             installHooks();
             installed = true;
+            // This process may follow a crash; the provider finishes calls whose writer is gone.
+            worker.execute(this::requestRecovery);
+        }
+    }
+
+    private void requestRecovery() {
+        try {
+            Bundle response = HookProviderIpc.call(context, "recover_call_recordings", null, null);
+            if (response == null || !response.getBoolean("success")) {
+                XposedBridge.log(TAG + " recovery failed; errors="
+                        + (response == null ? "no provider" : response.getInt("errors")));
+            }
+        } catch (Throwable failure) {
+            XposedBridge.log(TAG + " recovery failed: " + failure.getClass().getSimpleName());
         }
     }
 
@@ -258,6 +275,8 @@ public final class CallRecordingHook extends BaseFeature {
             request.putString("direction", expected.direction);
             request.putString("target_package", context.getPackageName());
             request.putLong("started_at", expected.startedAt);
+            writerToken = new Binder();
+            request.putBinder("writer", writerToken);
             Bundle response = HookProviderIpc.call(context,
                     "create_call_recording", null, request);
             if (response == null) throw new IllegalStateException("WAEX storage bridge unavailable");
@@ -292,7 +311,7 @@ public final class CallRecordingHook extends BaseFeature {
                 XposedBridge.log(TAG + " start failed: " + failure.getClass().getSimpleName());
             }
             recording.set(false);
-            closeDestination(true);
+            closeDestination(true, false);
         }
     }
 
@@ -335,7 +354,8 @@ public final class CallRecordingHook extends BaseFeature {
             } catch (Throwable failure) {
                 XposedBridge.log(TAG + " release failed: " + failure.getClass().getSimpleName());
             } finally {
-                closeDestination(!valid);
+                // A failed stop() keeps the file; the provider decides from its content.
+                closeDestination(false, valid);
             }
         }
     }
@@ -349,11 +369,11 @@ public final class CallRecordingHook extends BaseFeature {
         try { active.release(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
     }
 
-    private void closeDestination(boolean deleteInvalid) {
+    private void closeDestination(boolean deleteUnstarted, boolean stopped) {
         ParcelFileDescriptor active = destination;
         destination = null;
         try { if (active != null) active.close(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
-        if (deleteInvalid && outputPath != null) {
+        if (deleteUnstarted && outputPath != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("name", outputName);
@@ -366,11 +386,16 @@ public final class CallRecordingHook extends BaseFeature {
                 Bundle request = new Bundle();
                 request.putString("call_id", outputCallId);
                 request.putLong("ended_at", System.currentTimeMillis());
-                request.putBoolean("successful", !deleteInvalid);
-                HookProviderIpc.call(context,
+                request.putBoolean("successful", stopped);
+                Bundle response = HookProviderIpc.call(context,
                         "finish_call_recording", null, request);
+                if (!deleteUnstarted && (response == null || !response.getBoolean("success"))) {
+                    XposedBridge.log(TAG + " finish failed: "
+                            + (response == null ? "no provider" : response.getString("outcome")));
+                }
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         }
+        writerToken = null;
         outputPath = null;
         outputName = null;
         outputCallId = null;

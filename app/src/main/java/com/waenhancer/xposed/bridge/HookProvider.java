@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import com.waenhancer.config.PreferenceRestartTracker;
 import com.waenhancer.config.PreferenceSchema;
+import com.waenhancer.calls.CallRecordingFinalizer;
 import com.waenhancer.calls.CallRecordingRecord;
 import com.waenhancer.calls.CallRecordingStore;
 import com.waenhancer.calls.RecordingOutputFiles;
@@ -165,7 +167,12 @@ public class HookProvider extends ContentProvider {
                                 extras.getLong("started_at", System.currentTimeMillis()),
                                 null,
                                 output.getAbsolutePath(),
-                                "recording"));
+                                "recording",
+                                false));
+                        // The hook keeps this token until it has stopped; its death means the
+                        // hooked process died mid-call.
+                        IBinder writer = extras.getBinder("writer");
+                        if (writer != null) CallRecordingFinalizer.writers(context).register(callId, writer);
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
@@ -182,11 +189,32 @@ public class HookProvider extends ContentProvider {
                 if (extras == null) return writeResult(false);
                 String callId = extras.getString("call_id");
                 if (callId == null || callId.isEmpty()) return writeResult(false);
-                CallRecordingStore.get(context).finish(
-                        callId,
-                        extras.getLong("ended_at", System.currentTimeMillis()),
-                        extras.getBoolean("successful", false));
-                return writeResult(true);
+                // The file is judged by its content; the caller's stop() outcome is not proof.
+                return recordingResult(CallRecordingFinalizer.get(context).finishCall(
+                        callId, extras.getLong("ended_at", System.currentTimeMillis())));
+            }
+
+            if ("recover_call_recordings".equals(method)) {
+                // Rows whose writer may still be alive are left alone (see CallRecordingFinalizer).
+                Bundle result = writeResult(true);
+                ArrayList<String> deleted = new ArrayList<>();
+                int completed = 0, failed = 0, waiting = 0, errors = 0;
+                for (CallRecordingFinalizer.Result row : CallRecordingFinalizer.get(context).recoverInterrupted()) {
+                    deleted.addAll(row.getDeleted());
+                    switch (row.getOutcome()) {
+                        case COMPLETED: completed++; break;
+                        case WRITER_ALIVE: waiting++; break;
+                        case ERROR: errors++; break;
+                        default: failed++; break;
+                    }
+                }
+                result.putBoolean("success", errors == 0);
+                result.putInt("completed", completed);
+                result.putInt("failed", failed);
+                result.putInt("waiting", waiting);
+                result.putInt("errors", errors);
+                result.putStringArrayList("deleted", deleted);
+                return result;
             }
 
             if ("delete_call_recording".equals(method)) {
@@ -200,11 +228,15 @@ public class HookProvider extends ContentProvider {
                 }
                 File base = context.getExternalFilesDir(null);
                 if (base == null) base = context.getFilesDir();
-                boolean deleted = new File(new File(base, "CallRecordings"), safeName).delete();
-                String path = new File(new File(base, "CallRecordings"), safeName).getAbsolutePath();
-                CallRecordingStore.get(context).deleteByPath(path);
+                File target = new File(new File(base, "CallRecordings"), safeName);
+                boolean deleted = target.delete();
+                boolean rowChanged = CallRecordingStore.get(context).deleteByPath(target.getAbsolutePath());
                 Bundle result = new Bundle();
                 result.putBoolean("deleted", deleted);
+                result.putBoolean("row_changed", rowChanged);
+                ArrayList<String> files = new ArrayList<>();
+                if (deleted) files.add(target.getAbsolutePath());
+                result.putStringArrayList("deleted_files", files);
                 return result;
             }
 
@@ -513,6 +545,16 @@ public class HookProvider extends ContentProvider {
         Bundle result = new Bundle();
         result.putBundle(KEY_VALUES, values);
         result.putBundle(KEY_SETS, sets);
+        return result;
+    }
+
+    /** Reports what finishing a recording really did, so the hook can log a failure. */
+    private static Bundle recordingResult(CallRecordingFinalizer.Result finished) {
+        Bundle result = writeResult(finished.getSucceeded());
+        result.putString("outcome", finished.getOutcome().name());
+        result.putString("path", finished.getPath());
+        result.putStringArrayList("deleted", new ArrayList<>(finished.getDeleted()));
+        result.putBoolean("row_changed", finished.getRowChanged());
         return result;
     }
 

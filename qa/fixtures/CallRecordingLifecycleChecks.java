@@ -91,7 +91,7 @@ public class CallRecordingLifecycleChecks {
             hook=new CallRecordingHook(context,Fixture.class.getClassLoader(),preferences);
             Field field=CallRecordingHook.class.getDeclaredField("worker");field.setAccessible(true);
             ScheduledExecutorService old=(ScheduledExecutorService)field.get(hook);field.set(hook,scheduler);old.shutdownNow();
-            if(install) hook.hook();
+            if(install) { hook.hook();scheduler.drain(); }
         }
         boolean recording() throws Exception {
             Field field=CallRecordingHook.class.getDeclaredField("recording");field.setAccessible(true);
@@ -243,6 +243,31 @@ public class CallRecordingLifecycleChecks {
         }
     }
 
+    /** The provider gets a live-writer token, a failed stop() keeps the file, and recovery is requested once. */
+    private static void writerEvidence() throws Throwable {
+        try(Fixture f=new Fixture(false)) {
+            f.hook.hook();f.hook.hook();f.scheduler.drain();
+            check(f.context.resolver.recovers==1,"Installing the hook must ask the provider once to recover interrupted calls");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("A");Object first=f.context.resolver.creations.get(0).getBinder("writer");
+            check(first!=null,"The recording request carries no writer token");
+            f.state(CallState.ACTIVE,CallState.NONE,"A");f.scheduler.drain();
+            f.active("B");Object second=f.context.resolver.creations.get(1).getBinder("writer");
+            check(second!=null && second!=first,"Each recording needs its own writer token");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.stopFailure=true;
+            f.active("C");MediaRecorder active=MediaRecorder.instances.get(0);
+            f.state(CallState.ACTIVE,CallState.NONE,"C");f.scheduler.drain();
+            check(active.stops==1 && active.releases==1 && !f.recording(),"Failed stop was not released");
+            check(f.context.resolver.deletes==0,"A failed stop() deleted audio that was already recorded");
+            check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
+            check(f.context.resolver.finishes.size()==1 && Boolean.FALSE.equals(f.context.resolver.finishes.get(0).values.get("successful")),
+                    "A failed stop() was not handed to the provider with its stop result");
+        }
+    }
+
     private static void cancellation() throws Throwable {
         try(Fixture f=new Fixture()) {
             f.state(CallState.CALLING,CallState.ACTIVE,"A");f.sound();Scheduler.Ticket stale=f.scheduler.tasks.peek();
@@ -333,7 +358,8 @@ public class CallRecordingLifecycleChecks {
             case "blocked-prepare":blockedPreparation();break;
             case "bounds":boundedWork();break;
             case "installation":installation();break;
-            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();break;
+            case "writer-evidence":writerEvidence();break;
+            case "all":installation();intermediate();terminal();transitions();failures();writerEvidence();cancellation();blockedPreparation();boundedWork();break;
             default:throw new IllegalArgumentException(scenario);
         }
         System.out.println("PASS: "+checks+" complete-hook checks; scenario="+scenario);

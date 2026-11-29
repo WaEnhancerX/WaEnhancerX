@@ -2,7 +2,9 @@
 
 Always release the local MediaRecorder instance after attempted stop, even when
 stop throws after the recorder field has been cleared. Descriptor closing and
-invalid destination deletion remain in an outer finally even if release fails.
+the finish request remain in an outer finally even if release fails. A failed
+stop no longer deletes the file: the provider keeps it unless it holds no audio
+(see CALL_RECORDING_CRASH_SAFETY_ACCEPTANCE.md).
 No recording preference, consent, audio source, provider authorization or format
 selection changes are included.
 
