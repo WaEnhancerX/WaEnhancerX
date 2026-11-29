@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import com.waenhancer.config.PreferenceRestartTracker;
 import com.waenhancer.config.PreferenceSchema;
+import com.waenhancer.calls.CallRecordingFinalizer;
 import com.waenhancer.calls.CallRecordingRecord;
 import com.waenhancer.calls.CallRecordingStore;
 import com.waenhancer.calls.RecordingOutputFiles;
@@ -142,7 +143,7 @@ public class HookProvider extends ContentProvider {
                 File directory = new File(base, "CallRecordings");
                 final File output;
                 try {
-                    output = RecordingOutputFiles.reserve(directory, safeName);
+                    output = RecordingOutputFiles.reservePartial(directory, safeName);
                 } catch (IOException ignored) {
                     return null;
                 }
@@ -164,8 +165,9 @@ public class HookProvider extends ContentProvider {
                                 extras.getString("target_package", "unknown"),
                                 extras.getLong("started_at", System.currentTimeMillis()),
                                 null,
-                                output.getAbsolutePath(),
-                                "recording"));
+                                new File(directory, safeName).getAbsolutePath(),
+                                "recording",
+                                false));
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
@@ -182,11 +184,18 @@ public class HookProvider extends ContentProvider {
                 if (extras == null) return writeResult(false);
                 String callId = extras.getString("call_id");
                 if (callId == null || callId.isEmpty()) return writeResult(false);
-                CallRecordingStore.get(context).finish(
-                        callId,
-                        extras.getLong("ended_at", System.currentTimeMillis()),
-                        extras.getBoolean("successful", false));
+                // Remuxes the in-progress file into the final recording; the caller closed it already.
+                CallRecordingFinalizer.get(context).finishCall(
+                        callId, extras.getLong("ended_at", System.currentTimeMillis()));
                 return writeResult(true);
+            }
+
+            if ("recover_call_recordings".equals(method)) {
+                // Called when a host process starts. Only rows whose file went quiet are touched,
+                // so a call recorded by another host process is left alone.
+                Bundle result = writeResult(true);
+                result.putInt("recovered", CallRecordingFinalizer.get(context).recoverInterrupted());
+                return result;
             }
 
             if ("delete_call_recording".equals(method)) {
@@ -200,9 +209,11 @@ public class HookProvider extends ContentProvider {
                 }
                 File base = context.getExternalFilesDir(null);
                 if (base == null) base = context.getFilesDir();
-                boolean deleted = new File(new File(base, "CallRecordings"), safeName).delete();
-                String path = new File(new File(base, "CallRecordings"), safeName).getAbsolutePath();
-                CallRecordingStore.get(context).deleteByPath(path);
+                File recordings = new File(base, "CallRecordings");
+                File target = new File(recordings, safeName);
+                boolean deleted = target.delete();
+                deleted |= RecordingOutputFiles.partialFile(target).delete();
+                CallRecordingStore.get(context).deleteByPath(target.getAbsolutePath());
                 Bundle result = new Bundle();
                 result.putBoolean("deleted", deleted);
                 return result;

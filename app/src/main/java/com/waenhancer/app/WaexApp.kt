@@ -14,6 +14,7 @@ import com.waenhancer.utils.LocaleHelper
 import com.waenhancer.utils.WhatsAppPackageDetector
 import com.waenhancer.utils.UiText
 import com.waenhancer.utils.DiagnosticsRecorder
+import com.waenhancer.calls.CallRecordingFinalizer
 import com.waenhancer.calls.CallRecordingStore
 import java.io.File
 
@@ -51,6 +52,8 @@ class WaexApp : Application() {
             getExternalFilesDir(null)?.let { base ->
                 CallRecordingStore.get(this).importSidecars(File(base, "CallRecordings"))
             }
+            // A call recorded before a crash or shutdown still has its audio; finish it now.
+            runCatching { CallRecordingFinalizer.get(this).recoverInterrupted() }
         }, "WAEX-RecordingIndex").start()
     }
 

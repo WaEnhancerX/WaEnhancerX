@@ -91,7 +91,7 @@ public class CallRecordingLifecycleChecks {
             hook=new CallRecordingHook(context,Fixture.class.getClassLoader(),preferences);
             Field field=CallRecordingHook.class.getDeclaredField("worker");field.setAccessible(true);
             ScheduledExecutorService old=(ScheduledExecutorService)field.get(hook);field.set(hook,scheduler);old.shutdownNow();
-            if(install) hook.hook();
+            if(install) { hook.hook();scheduler.drain(); }
         }
         boolean recording() throws Exception {
             Field field=CallRecordingHook.class.getDeclaredField("recording");field.setAccessible(true);
@@ -282,6 +282,43 @@ public class CallRecordingLifecycleChecks {
         }
     }
 
+    /** Streamable output, no deletion of recorded audio, and recovery requests; the app owns finalization. */
+    private static void crashSafety() throws Throwable {
+        try(Fixture f=new Fixture(false)) {
+            f.hook.hook();f.hook.hook();f.scheduler.drain();
+            check(f.context.resolver.recovers==1,"Installing the hook must ask the app once to recover interrupted calls");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("A");MediaRecorder active=MediaRecorder.instances.get(0);
+            check(active.outputFormat==MediaRecorder.OutputFormat.AAC_ADTS,"m4a recordings must stream as ADTS, not MPEG-4");
+            f.state(CallState.ACTIVE,CallState.NONE,"A");f.scheduler.drain();
+            check(f.context.resolver.deletes==0,"A clean stop deleted the recording");
+            check(f.context.resolver.finishes.size()==1 && "A".equals(f.context.resolver.finishes.get(0).values.get("call_id")),
+                    "The app was not told that the call recording finished");
+            check(f.context.resolver.finishes.get(0).values.get("ended_at") instanceof Long,"Finish request has no end time");
+        }
+        try(Fixture f=new Fixture()) {
+            f.preferences.values.put("call_recording_format","opus");f.active("O");
+            check(MediaRecorder.instances.get(0).outputFormat==MediaRecorder.OutputFormat.OGG,"Opus recordings must stay Ogg");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.stopFailure=true;
+            f.active("B");MediaRecorder active=MediaRecorder.instances.get(0);
+            f.state(CallState.ACTIVE,CallState.NONE,"B");f.scheduler.drain();
+            check(active.stops==1 && active.releases==1 && !f.recording(),"Failed stop was not released");
+            check(f.context.resolver.deletes==0,"A failed stop() deleted audio that was already recorded");
+            check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
+            check(f.context.resolver.finishes.size()==1 && "B".equals(f.context.resolver.finishes.get(0).values.get("call_id")),
+                    "A failed stop() did not hand the file to the app for salvage");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.rejectedSources.addAll(List.of(1,4,7));
+            f.state(CallState.CALLING,CallState.ACTIVE,"C");f.sound();f.scheduler.drain();
+            check(f.context.resolver.deletes==1,"A recorder that never started left its empty file behind");
+            check(f.context.resolver.finishes.size()==1,"A failed start was not reported to the app");
+        }
+    }
+
     private static void boundedWork() throws Throwable {
         try(Fixture f=new Fixture()) {
             for(int i=0;i<10000;i++)f.state(CallState.CALLING,CallState.ACTIVE,"A");
@@ -332,8 +369,9 @@ public class CallRecordingLifecycleChecks {
             case "cancellation":cancellation();break;
             case "blocked-prepare":blockedPreparation();break;
             case "bounds":boundedWork();break;
+            case "crash-safety":crashSafety();break;
             case "installation":installation();break;
-            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();break;
+            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();crashSafety();break;
             default:throw new IllegalArgumentException(scenario);
         }
         System.out.println("PASS: "+checks+" complete-hook checks; scenario="+scenario);

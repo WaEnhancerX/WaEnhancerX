@@ -572,6 +572,7 @@
     <string name="waex_ui_record_whatsapp_calls" formatted="false">"Grabar llamadas de WhatsApp"</string>
     <string name="waex_ui_recording_configuration" formatted="false">"AJUSTES DE GRABACIÓN"</string>
     <string name="waex_ui_recording_deleted" formatted="false">"Grabación eliminada"</string>
+    <string name="waex_ui_recording_recovered" formatted="false">"Recuperada"</string>
     <string name="waex_ui_refined_pro" formatted="false">"Refinado (Pro)"</string>
     <string name="waex_ui_refresh_diagnostics" formatted="false">"Actualizar diagnóstico"</string>
     <string name="waex_ui_refresh_failed_1_s">"No se pudo actualizar: %1$s"</string>

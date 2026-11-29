@@ -295,6 +295,12 @@ jobs:
             test -f qa/test_call_recording_lifecycle.py
             test -f qa/fixtures/CallRecordingLifecycleChecks.java
           fi
+          if [[ -f app/src/main/java/com/waenhancer/calls/CallRecordingFinalizer.kt ]]; then
+            test -f qa/test_recording_audio_scan.py
+            test -f qa/fixtures/RecordingAudioChecks.java
+            test -f qa/android_call_recording_crash_safety_test.py
+            test -f qa/fixtures/CallRecordingCrashSafetyTest.java
+          fi
 
       - name: Require regression tests for scoped export and identity changes
         shell: bash
@@ -370,6 +376,7 @@ jobs:
             qa/test_recorder_cleanup.py \
             qa/test_call_recording_output_safety.py \
             qa/test_call_recording_lifecycle.py \
+            qa/test_recording_audio_scan.py \
             qa/test_gallery_export.py \
             qa/test_contact_identity.py \
             qa/test_db_migrations.py; do
@@ -640,5 +647,42 @@ jobs:
           path: |
             ${{ runner.temp }}/waex-preserved-dispatch/*.json
             ${{ runner.temp }}/waex-preserved-dispatch/*.log
+          retention-days: 14
+          if-no-files-found: error
+
+  call-recording-crash-safety:
+    name: Call recording / interrupted-call recovery and Android SQLite upgrade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require Kotlin, Maven and the complete crash-safety fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          kotlinc -version
+          mvn -version
+          test -f qa/maven_dependencies.py
+          test -f qa/fixtures/CallRecordingCrashSafetyTest.java
+      - name: Exercise interrupted-row detection, finalization, sidecar import and the version 1 upgrade
+        run: python3 qa/android_call_recording_crash_safety_test.py --out "$RUNNER_TEMP/waex-call-recording-crash-safety"
+      - name: Preserve source identities and Android SQLite results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: call-recording-crash-safety-evidence
+          path: |
+            ${{ runner.temp }}/waex-call-recording-crash-safety/*.json
+            ${{ runner.temp }}/waex-call-recording-crash-safety/*.log
           retention-days: 14
           if-no-files-found: error

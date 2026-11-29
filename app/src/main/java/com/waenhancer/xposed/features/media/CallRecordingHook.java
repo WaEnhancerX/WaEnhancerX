@@ -80,6 +80,14 @@ public final class CallRecordingHook extends BaseFeature {
             installHooks();
             installed = true;
         }
+        // WhatsApp just started, possibly after a crash; fix rows its previous process left open.
+        worker.execute(this::recoverInterruptedRecordings);
+    }
+
+    private void recoverInterruptedRecordings() {
+        try {
+            context.getContentResolver().call(BRIDGE_URI, "recover_call_recordings", null, null);
+        } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
     }
 
     private void installHooks() {
@@ -323,13 +331,10 @@ public final class CallRecordingHook extends BaseFeature {
         if (!recording.getAndSet(false)) return;
         MediaRecorder active = recorder;
         recorder = null;
-        boolean valid = false;
         try {
-            if (active != null) {
-                active.stop();
-                valid = true;
-            }
+            if (active != null) active.stop();
         } catch (Throwable failure) {
+            // The file keeps every frame written so far; the app salvages it if it holds audio.
             XposedBridge.log(TAG + " stop failed: " + failure.getClass().getSimpleName());
         } finally {
             try {
@@ -337,7 +342,7 @@ public final class CallRecordingHook extends BaseFeature {
             } catch (Throwable failure) {
                 XposedBridge.log(TAG + " release failed: " + failure.getClass().getSimpleName());
             } finally {
-                closeDestination(!valid);
+                closeDestination(false);
             }
         }
     }
@@ -368,7 +373,6 @@ public final class CallRecordingHook extends BaseFeature {
                 Bundle request = new Bundle();
                 request.putString("call_id", outputCallId);
                 request.putLong("ended_at", System.currentTimeMillis());
-                request.putBoolean("successful", !deleteInvalid);
                 context.getContentResolver().call(
                         BRIDGE_URI, "finish_call_recording", null, request);
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
@@ -399,7 +403,9 @@ public final class CallRecordingHook extends BaseFeature {
                 return new RecordingFormat(".opus", MediaRecorder.OutputFormat.OGG,
                         MediaRecorder.AudioEncoder.OPUS, 48000, 64000);
             }
-            return new RecordingFormat(".m4a", MediaRecorder.OutputFormat.MPEG_4,
+            // ADTS needs no end-of-file index, so a phone shutdown, battery death or media server
+            // crash keeps the audio recorded so far. The app remuxes it to .m4a when the call ends.
+            return new RecordingFormat(".m4a", MediaRecorder.OutputFormat.AAC_ADTS,
                     MediaRecorder.AudioEncoder.AAC, 44100, 96000);
         }
     }

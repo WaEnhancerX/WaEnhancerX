@@ -82,6 +82,28 @@ public final class RecordingOutputFilesProbe {
                 StandardCharsets.UTF_8)),
                 "non-directory contents changed");
 
+        // In-progress files: reserved under a name the recordings list ignores, never over a final file.
+        File partialRoot = new File(root, "partial");
+        check(partialRoot.mkdir(), "partial fixture directory");
+        String finalName = RecordingOutputFiles.formatName(timestamp, new UUID(0, 7), ".m4a");
+        File partial = RecordingOutputFiles.reservePartial(partialRoot, finalName);
+        check(partial != null && partial.getName().equals(finalName + ".part"),
+                "partial file does not use the .part suffix");
+        check(!partial.getName().endsWith(".m4a") && !partial.getName().endsWith(".opus"),
+                "partial file would show in the recordings list");
+        check(RecordingOutputFiles.partialFile(new File(partialRoot, finalName)).equals(partial),
+                "partialFile disagrees with reservePartial");
+        check(RecordingOutputFiles.reservePartial(partialRoot, finalName) == null,
+                "a second reservation of the same partial file was accepted");
+        File finished = new File(partialRoot, "finished.m4a");
+        Files.write(finished.toPath(), original);
+        check(RecordingOutputFiles.reservePartial(partialRoot, "finished.m4a") == null,
+                "a partial file was reserved over an existing final recording");
+        check(java.util.Arrays.equals(original, Files.readAllBytes(finished.toPath())),
+                "reserving a partial file changed the final recording");
+        check(RecordingOutputFiles.scratchFile(finished).getName().equals("finished.m4a.tmp"),
+                "scratch file name changed");
+
         final int workers = 20;
         final ExecutorService executor = Executors.newFixedThreadPool(workers);
         final CountDownLatch ready = new CountDownLatch(workers);

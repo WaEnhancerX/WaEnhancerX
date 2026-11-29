@@ -2,9 +2,12 @@
 
 Always release the local MediaRecorder instance after attempted stop, even when
 stop throws after the recorder field has been cleared. Descriptor closing and
-invalid destination deletion remain in an outer finally even if release fails.
-No recording preference, consent, audio source, provider authorization or format
-selection changes are included.
+destination handling remain in an outer finally even if release fails. A failed
+stop no longer deletes the file: the provider keeps any audio of at least one
+second (see CALL_RECORDING_CRASH_SAFETY_ACCEPTANCE.md). Only a recorder that
+never started deletes its destination.
+No recording preference, consent, audio source or provider authorization
+changes are included.
 
 Run test_recorder_cleanup.py. It compiles the exact production cleanup method
 bodies with explicit recorder, descriptor and provider doubles. Normal/failed stop,

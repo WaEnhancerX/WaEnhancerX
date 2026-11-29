@@ -37,12 +37,14 @@ STUBS = {
     public class Context {public final ContentResolver resolver=new ContentResolver();
       public ContentResolver getContentResolver(){return resolver;} public Context getApplicationContext(){return this;}
       public String getPackageName(){return "com.whatsapp";}
-      public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public int deletes,creates; public boolean fail;
+      public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public final List<Bundle> finishes=new ArrayList<>(); public int deletes,creates,recovers; public boolean fail;
         public Bundle call(Uri uri,String method,String argument,Bundle request){
           if(method.equals("create_call_recording")){creates++;if(fail)return null;
             Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);
             result.values.put("descriptor",fd);result.putString("path","private/"+request.getString("name"));return result;}
           if(method.equals("delete_call_recording")){deletes++;return new Bundle();}
+          if(method.equals("finish_call_recording")){finishes.add(request);return new Bundle();}
+          if(method.equals("recover_call_recordings")){recovers++;return new Bundle();}
           throw new AssertionError("Unexpected IPC operation: "+method);
         }
       }
@@ -52,10 +54,10 @@ STUBS = {
       public static final List<MediaRecorder> instances=new CopyOnWriteArrayList<>();
       public static final Set<Integer> rejectedSources=ConcurrentHashMap.newKeySet();
       public static volatile CountDownLatch prepareEntered,prepareRelease;public static boolean stopFailure,releaseFailure;
-      public int source,starts,stops,releases,prepares; public FileDescriptor output;
+      public int source,starts,stops,releases,prepares,outputFormat; public FileDescriptor output;
       public MediaRecorder(){instances.add(this);} public MediaRecorder(Context c){this();}
       public void setAudioSource(int v){source=v;if(rejectedSources.contains(v))throw new IllegalStateException("private audio detail");}
-      public void setOutputFormat(int v){} public void setAudioEncoder(int v){} public void setAudioSamplingRate(int v){}
+      public void setOutputFormat(int v){outputFormat=v;} public void setAudioEncoder(int v){} public void setAudioSamplingRate(int v){}
       public void setAudioEncodingBitRate(int v){} public void setOutputFile(FileDescriptor f){output=f;}
       public void prepare() throws Exception {prepares++;CountDownLatch entered=prepareEntered,release=prepareRelease;
         if(entered!=null){entered.countDown();if(!release.await(5,TimeUnit.SECONDS))throw new AssertionError("prepare barrier timeout");}}
@@ -63,7 +65,7 @@ STUBS = {
       public void reset(){} public void release(){releases++;if(releaseFailure)throw new IllegalStateException("private release detail");}
       public static void resetFixtures(){instances.clear();rejectedSources.clear();prepareEntered=null;prepareRelease=null;stopFailure=false;releaseFailure=false;}
       public static final class AudioSource {public static final int MIC=1,VOICE_CALL=4,VOICE_COMMUNICATION=7;}
-      public static final class OutputFormat {public static final int MPEG_4=2,OGG=11;}
+      public static final class OutputFormat {public static final int MPEG_4=2,AAC_ADTS=6,OGG=11;}
       public static final class AudioEncoder {public static final int AAC=3,OPUS=7;}
     }''',
     'com/waenhancer/xposed/core/BaseFeature.java': '''package com.waenhancer.xposed.core; import android.content.*;
@@ -73,6 +75,7 @@ STUBS = {
       public abstract void hook() throws Throwable;public abstract String getName();}
     ''',
     'com/waenhancer/xposed/bridge/HookProvider.java': 'package com.waenhancer.xposed.bridge; public class HookProvider {public static final String AUTHORITY="com.waenhancer.hook";}',
+    'com/waenhancer/xposed/utils/HookErrors.java': 'package com.waenhancer.xposed.utils; public final class HookErrors {public static void swallowed(String site,Throwable failure){}}',
     'com/waenhancer/utils/ContactNameResolver.java': '''package com.waenhancer.utils; import android.content.Context;
     public final class ContactNameResolver {public static final ContactNameResolver INSTANCE=new ContactNameResolver();
       public String resolveName(Context context,String jid,Object caller,Object group){

@@ -16,7 +16,9 @@ data class CallRecordingRecord(
     val startedAt: Long,
     val endedAt: Long?,
     val recordingPath: String,
-    val status: String
+    val status: String,
+    /** True when the call was found interrupted and its audio was salvaged afterwards. */
+    val recovered: Boolean
 )
 
 /** Durable one-row-per-call index; audio files are never the source of call identity. */
@@ -34,13 +36,18 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                 started_at INTEGER NOT NULL,
                 ended_at INTEGER,
                 recording_path TEXT NOT NULL UNIQUE,
-                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed'))
+                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed')),
+                recovered INTEGER NOT NULL DEFAULT 0
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX call_recordings_started_at ON call_recordings(started_at DESC)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE call_recordings ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     fun begin(record: CallRecordingRecord) {
         writableDatabase.insertWithOnConflict(
@@ -48,10 +55,24 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         )
     }
 
-    fun finish(callId: String, endedAt: Long, successful: Boolean) {
+    fun find(callId: String): CallRecordingRecord? =
+        all().firstOrNull { it.callId == callId }
+
+    /** The audio file may have been renamed during finalization, so the path is updated too. */
+    fun markCompleted(callId: String, endedAt: Long, recordingPath: String, recovered: Boolean) {
         val values = ContentValues().apply {
             put("ended_at", endedAt)
-            put("status", if (successful) "completed" else "failed")
+            put("status", "completed")
+            put("recording_path", recordingPath)
+            put("recovered", if (recovered) 1 else 0)
+        }
+        writableDatabase.update("call_recordings", values, "call_id = ?", arrayOf(callId))
+    }
+
+    fun markFailed(callId: String, endedAt: Long) {
+        val values = ContentValues().apply {
+            put("ended_at", endedAt)
+            put("status", "failed")
         }
         writableDatabase.update("call_recordings", values, "call_id = ?", arrayOf(callId))
     }
@@ -75,7 +96,8 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                     startedAt = cursor.getLong(cursor.getColumnIndexOrThrow("started_at")),
                     endedAt = cursor.getColumnIndexOrThrow("ended_at").let { if (cursor.isNull(it)) null else cursor.getLong(it) },
                     recordingPath = cursor.getString(cursor.getColumnIndexOrThrow("recording_path")),
-                    status = cursor.getString(cursor.getColumnIndexOrThrow("status"))
+                    status = cursor.getString(cursor.getColumnIndexOrThrow("status")),
+                    recovered = cursor.getInt(cursor.getColumnIndexOrThrow("recovered")) != 0
                 )
             }
         }
@@ -99,7 +121,8 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                         startedAt = json.optLong("started_at", audio.lastModified()),
                         endedAt = json.optLong("ended_at", audio.lastModified()),
                         recordingPath = audio.absolutePath,
-                        status = "completed"
+                        status = "completed",
+                        recovered = json.optBoolean("recovered", false)
                     ))
                 }
             }
@@ -115,11 +138,12 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         if (endedAt == null) putNull("ended_at") else put("ended_at", endedAt)
         put("recording_path", recordingPath)
         put("status", status)
+        put("recovered", if (recovered) 1 else 0)
     }
 
     companion object {
         private const val DATABASE_NAME = "call_recordings.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
         @Volatile private var instance: CallRecordingStore? = null
 
         @JvmStatic fun get(context: Context): CallRecordingStore = instance ?: synchronized(this) {

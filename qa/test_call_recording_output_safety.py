@@ -31,7 +31,7 @@ def main():
     provider = (root / PROVIDER).read_text(encoding="utf-8")
     checks = {
         "hook_requests_unique_name": "RecordingOutputFiles.newName(format.extension)" in hook,
-        "provider_reserves_atomically": "RecordingOutputFiles.reserve(directory, safeName)" in provider,
+        "provider_reserves_atomically": "RecordingOutputFiles.reservePartial(directory, safeName)" in provider,
         "provider_never_truncates": "ParcelFileDescriptor.MODE_TRUNCATE" not in provider,
         "provider_closes_on_failure": "descriptor.close()" in provider,
         "provider_rejects_collisions": "if (output == null) return null;" in provider,

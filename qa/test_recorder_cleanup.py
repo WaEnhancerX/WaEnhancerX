@@ -26,17 +26,18 @@ public class RecorderCleanupProbe {
  static class Bundle {java.util.Map<String,Object> values=new java.util.HashMap<>();
   void putString(String k,String v){values.put(k,v);} void putLong(String k,long v){values.put(k,v);}
   void putBoolean(String k,boolean v){values.put(k,v);}}
- static class Context {int deletes,finishes;Boolean success;Context getContentResolver(){return this;}
+ static class Context {int deletes,finishes;Context getContentResolver(){return this;}
   Object call(String u,String op,String arg,Bundle b){
    if("delete_call_recording".equals(op)){deletes++;return null;}
    if("finish_call_recording".equals(op)){
     if(!"fixture-call".equals(b.values.get("call_id")) || !(b.values.get("ended_at") instanceof Long))
       throw new AssertionError("Invalid recording completion metadata");
-    finishes++;success=(Boolean)b.values.get("successful");return null;
+    finishes++;return null;
    }
    throw new AssertionError("Unexpected recorder IPC: "+op);
   }}
  static class XposedBridge {static void log(String s){}}
+ static class HookErrors {static void swallowed(String site,Throwable failure){}}
  BODY
  static RecorderCleanupProbe fixture(boolean stopFails){
   RecorderCleanupProbe p=new RecorderCleanupProbe();p.recording.set(true);p.recorder=new MediaRecorder();p.recorder.throwsOnStop=stopFails;p.destination=new ParcelFileDescriptor();p.outputPath="fixture/call.m4a";p.outputName="call.m4a";p.outputCallId="fixture-call";return p;
@@ -49,9 +50,9 @@ public class RecorderCleanupProbe {
    if(r.stops!=1||fd.closes!=1||p.recording.get())throw new AssertionError("bad fixture");
    if(r.releases!=1)throw new AssertionError("release omitted on stop failure");
    if(!failure && r.releases!=1)throw new AssertionError("success control failed");
-   if(p.context.deletes!=(failure?1:0))throw new AssertionError("unexpected deletion");
-   if(p.context.finishes!=1||!Boolean.valueOf(!failure).equals(p.context.success))
-    throw new AssertionError("recording completion notification omitted or incorrect");
+   if(p.context.deletes!=0)throw new AssertionError("a stopped recording was deleted; the app decides what to salvage");
+   if(p.context.finishes!=1)
+    throw new AssertionError("recording completion notification omitted");
   }
   for(int i=0;i<2000;i++){
    RecorderCleanupProbe x=fixture(i%2==0);MediaRecorder rr=x.recorder;rr.throwsOnRelease=i%3==0;ParcelFileDescriptor dd=x.destination;
@@ -60,7 +61,7 @@ public class RecorderCleanupProbe {
   }
   RecorderCleanupProbe direct=fixture(false);MediaRecorder r=direct.recorder;direct.releaseRecorder(false);if(r.releases!=1||r.resets!=1)throw new AssertionError("release helper control failed");
   RecorderCleanupProbe inactive=fixture(false);r=inactive.recorder;inactive.recording.set(false);inactive.stopRecorder("inactive");if(r.stops!=0||r.releases!=0)throw new AssertionError("inactive control failed");
-  System.out.println("COMPILE_OK; PASS: cleanup, once-only completion metadata, stop/release failure, success/helper/inactive controls and 2000 repeated cycles. No microphone, Android media server, root or real recording.");
+  System.out.println("COMPILE_OK; PASS: cleanup, once-only completion metadata, no deletion after a failed stop, stop/release failure, success/helper/inactive controls and 2000 repeated cycles. No microphone, Android media server, root or real recording.");
  }
 }
 '''.replace('BODY','\n'.join(parts))

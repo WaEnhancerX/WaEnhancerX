@@ -1,0 +1,6 @@
+[Fixes]
+- Call recordings now keep the audio recorded so far when the phone shuts down, the battery dies or the media server crashes mid-call. Calls cut off by a WhatsApp crash no longer stay stuck as "recording".
+- A failed recorder stop no longer deletes a call recording that already holds audio.
+
+[Improvements]
+- Recordings that were rescued after an interruption show a "Recovered" label in the Recordings list.
