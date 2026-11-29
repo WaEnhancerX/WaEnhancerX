@@ -973,7 +973,6 @@ Znova zaženite WhatsApp, da uporabite spremembe?"</string>
     <string name="waex_ui_audio_saved_v36" formatted="false">"Zvočni posnetek shranjen (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"Ni mogoče shraniti te zvočne datoteke"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Klicni zvočni posnetek"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Če je podprto"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Standardni zvočni posnetek"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"Komunikacija / mikrofon"</string>
     <string name="waex_l10n_switch_release">"Preklopi na izdajo"</string>

@@ -973,7 +973,6 @@ WhatsApp neu starten, um die Änderungen zu übernehmen?"</string>
     <string name="waex_ui_audio_saved_v36" formatted="false">"Audio gespeichert (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"Diese Audiodatei kann nicht gespeichert werden"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Rufen Sie Audio an"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Sofern unterstützt"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Standard-Audio"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"Kommunikation / Mikrofon"</string>
     <string name="waex_l10n_switch_release">"Wechseln Sie zu „Freigeben“."</string>

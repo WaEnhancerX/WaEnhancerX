@@ -301,6 +301,10 @@ jobs:
             test -f qa/android_call_recording_crash_safety_test.py
             test -f qa/fixtures/CallRecordingCrashSafetyTest.java
           fi
+          if [[ -d app/src/main/java/com/waenhancer/calls/bothsides ]]; then
+            test -f qa/test_call_recording_both_sides.py
+            test -f qa/fixtures/CallRecordingBothSidesChecks.java
+          fi
 
       - name: Require regression tests for scoped export and identity changes
         shell: bash
@@ -377,6 +381,7 @@ jobs:
             qa/test_call_recording_output_safety.py \
             qa/test_call_recording_lifecycle.py \
             qa/test_recording_audio_scan.py \
+            qa/test_call_recording_both_sides.py \
             qa/test_gallery_export.py \
             qa/test_contact_identity.py \
             qa/test_db_migrations.py; do

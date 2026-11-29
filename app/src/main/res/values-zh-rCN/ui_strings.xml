@@ -973,7 +973,6 @@
     <string name="waex_ui_audio_saved_v36" formatted="false">"音频已保存 (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"无法保存此音频文件"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"通话音频"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"如果支持"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"标准音频"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"通信 / 麦克风"</string>
     <string name="waex_l10n_switch_release">"切换到发布模式"</string>

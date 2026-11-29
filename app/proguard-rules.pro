@@ -85,6 +85,11 @@
 # On-device transcription: libwaexwhisper.so binds to these JNI names.
 -keep class com.waenhancer.core.transcription.local.WhisperNative { native <methods>; }
 
+# Root call recorder: started by class name with app_process (BothSidesSessions.RECORDER_CLASS).
+-keep class com.waenhancer.calls.bothsides.BothSidesRecorder {
+    public static void main(java.lang.String[]);
+}
+
 # :licensing root path/command constants: libwaexlic.so binds to these JNI names.
 -keep class com.waenhancer.licensing.root.NativeRootPaths { native <methods>; }
 

@@ -973,7 +973,6 @@ Değişiklikleri uygulamak için WhatsApp yeniden başlatılsın mı?"</string>
     <string name="waex_ui_audio_saved_v36" formatted="false">"Ses kaydedildi (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"Bu ses dosyası kaydedilemiyor"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Arama sesi"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Destekleniyorsa"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Standart ses"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"İletişim / mikrofon"</string>
     <string name="waex_l10n_switch_release">"Sürümü Yayınlamaya Geçir"</string>

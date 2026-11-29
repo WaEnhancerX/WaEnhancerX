@@ -973,7 +973,6 @@ Mulai ulang WhatsApp untuk menerapkan perubahan?"</string>
     <string name="waex_ui_audio_saved_v36" formatted="false">"Audio disimpan (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"Tidak dapat menyimpan file audio ini"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Panggil audio"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Jika didukung"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Audio standar"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"Komunikasi / mikrofon"</string>
     <string name="waex_l10n_switch_release">"Beralih ke Rilis"</string>

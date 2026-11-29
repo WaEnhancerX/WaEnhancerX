@@ -973,7 +973,6 @@
     <string name="waex_ui_audio_saved_v36" formatted="false">"تم حفظ الصوت (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"غير قادر على حفظ هذا الملف الصوتي"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"اتصل بالصوت"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"إذا كانت مدعومة"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"الصوت القياسي"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"الاتصالات / هيئة التصنيع العسكري"</string>
     <string name="waex_l10n_switch_release">"التبديل إلى الإصدار"</string>

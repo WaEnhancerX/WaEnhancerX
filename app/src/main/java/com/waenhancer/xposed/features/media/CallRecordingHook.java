@@ -35,7 +35,11 @@ import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
-/** Tries the selected platform audio sources while an identified WhatsApp call is active. */
+/**
+ * Records an identified WhatsApp call while it is active. With "Call audio" selected it first asks
+ * WaEnhancerX to record both voices through root; otherwise, or when that does not start, it tries
+ * the selected platform audio sources.
+ */
 public final class CallRecordingHook extends BaseFeature {
     private static final String TAG = "[WAEX][CallRecording]";
     private static final String ENABLED = "call_recording_enabled";
@@ -61,6 +65,8 @@ public final class CallRecordingHook extends BaseFeature {
     private volatile String outputPath;
     private volatile String outputName;
     private volatile String outputCallId;
+    /** The root recorder (both voices) owns the current output instead of MediaRecorder. */
+    private volatile boolean bothSides;
 
     public CallRecordingHook(@NonNull Context context, @NonNull ClassLoader classLoader,
                              @NonNull SharedPreferences prefs) {
@@ -255,19 +261,13 @@ public final class CallRecordingHook extends BaseFeature {
     private synchronized void startRecorder(Session expected) {
         if (!canRecord(expected)) return;
         if (!recording.compareAndSet(false, true)) return;
+        // "Call audio": on a rooted phone a root recorder captures both voices into the same
+        // crash-safe file. Without root, or if it does not start, record exactly as before.
+        boolean preferCallAudio = prefs.getBoolean("call_recording_use_root", false);
+        if (preferCallAudio && startBothSides(expected)) return;
         try {
             RecordingFormat format = RecordingFormat.from(prefs.getString("call_recording_format", "m4a"));
-            Bundle request = new Bundle();
-            outputName = RecordingOutputFiles.newName(format.extension);
-            request.putString("name", outputName);
-            outputCallId = expected.callId;
-            request.putString("call_id", expected.callId);
-            request.putString("contact_jid", expected.peerJid);
-            request.putString("contact_name", expected.peerJid == null ? "Unknown contact"
-                    : ContactNameResolver.INSTANCE.resolveName(context, expected.peerJid, null, null));
-            request.putString("direction", expected.direction);
-            request.putString("target_package", context.getPackageName());
-            request.putLong("started_at", expected.startedAt);
+            Bundle request = callRequest(expected, RecordingOutputFiles.newName(format.extension));
             Bundle response = context.getContentResolver().call(
                     BRIDGE_URI, "create_call_recording", null, request);
             if (response == null) throw new IllegalStateException("WAEX storage bridge unavailable");
@@ -277,7 +277,6 @@ public final class CallRecordingHook extends BaseFeature {
             outputPath = response.getString("path");
             if (destination == null) throw new IllegalStateException("Could not open output file");
 
-            boolean preferCallAudio = prefs.getBoolean("call_recording_use_root", false);
             int[] sources = preferCallAudio
                     ? new int[]{MediaRecorder.AudioSource.VOICE_CALL,
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.MIC}
@@ -327,8 +326,52 @@ public final class CallRecordingHook extends BaseFeature {
         }
     }
 
+    /** Returns true when the root recorder records this call; it then owns the output file. */
+    private boolean startBothSides(Session expected) {
+        try {
+            Bundle request = callRequest(expected, RecordingOutputFiles.newName(".m4a"));
+            Bundle response = context.getContentResolver().call(
+                    BRIDGE_URI, "start_both_sides_recording", null, request);
+            if (response == null || !response.getBoolean("started", false)) {
+                outputName = null;
+                outputCallId = null;
+                return false;
+            }
+            outputPath = response.getString("path");
+            bothSides = true;
+            return true;
+        } catch (Throwable failure) {
+            XposedBridge.log(TAG + " both-sides start failed: " + failure.getClass().getSimpleName());
+            outputName = null;
+            outputCallId = null;
+            return false;
+        }
+    }
+
+    /** The provider request that names the output file and indexes the call. */
+    private Bundle callRequest(Session expected, String name) {
+        Bundle request = new Bundle();
+        outputName = name;
+        request.putString("name", name);
+        outputCallId = expected.callId;
+        request.putString("call_id", expected.callId);
+        request.putString("contact_jid", expected.peerJid);
+        request.putString("contact_name", expected.peerJid == null ? "Unknown contact"
+                : ContactNameResolver.INSTANCE.resolveName(context, expected.peerJid, null, null));
+        request.putString("direction", expected.direction);
+        request.putString("target_package", context.getPackageName());
+        request.putLong("started_at", expected.startedAt);
+        return request;
+    }
+
     private synchronized void stopRecorder(String reason) {
         if (!recording.getAndSet(false)) return;
+        if (bothSides) {
+            bothSides = false;
+            stopBothSides();
+            closeDestination(false);
+            return;
+        }
         MediaRecorder active = recorder;
         recorder = null;
         try {
@@ -344,6 +387,18 @@ public final class CallRecordingHook extends BaseFeature {
             } finally {
                 closeDestination(false);
             }
+        }
+    }
+
+    /** Waits until the root recorder flushed its last frames; the finish request follows. */
+    private void stopBothSides() {
+        try {
+            Bundle request = new Bundle();
+            request.putString("call_id", outputCallId);
+            request.putString("name", outputName);
+            context.getContentResolver().call(BRIDGE_URI, "stop_both_sides_recording", null, request);
+        } catch (Throwable failure) {
+            XposedBridge.log(TAG + " both-sides stop failed: " + failure.getClass().getSimpleName());
         }
     }
 

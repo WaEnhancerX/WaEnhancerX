@@ -20,6 +20,7 @@ STUBS = {
       public final Map<String,Object> values=new HashMap<>();
       public void putString(String k,String v){values.put(k,v);} public String getString(String k){return (String)values.get(k);}
       public void putLong(String k,long v){values.put(k,v);} public void putBoolean(String k,boolean v){values.put(k,v);}
+      public boolean getBoolean(String k,boolean fallback){Object v=values.get(k);return v==null?fallback:(Boolean)v;}
       @SuppressWarnings("unchecked") public <T>T getParcelable(String k){return (T)values.get(k);}
       public <T>T getParcelable(String k,Class<T> type){return type.cast(values.get(k));}
     }''',
@@ -38,10 +39,18 @@ STUBS = {
       public ContentResolver getContentResolver(){return resolver;} public Context getApplicationContext(){return this;}
       public String getPackageName(){return "com.whatsapp";}
       public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public final List<Bundle> finishes=new ArrayList<>(); public int deletes,creates,recovers; public boolean fail;
+        public final List<String> calls=new ArrayList<>(); public final List<Bundle> bothSidesStarts=new ArrayList<>(),bothSidesStops=new ArrayList<>();
+        public boolean rootRecorder,rootBridgeThrows;
         public Bundle call(Uri uri,String method,String argument,Bundle request){
+          calls.add(method);
           if(method.equals("create_call_recording")){creates++;if(fail)return null;
             Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);
             result.values.put("descriptor",fd);result.putString("path","private/"+request.getString("name"));return result;}
+          if(method.equals("start_both_sides_recording")){bothSidesStarts.add(request);
+            if(rootBridgeThrows)throw new IllegalStateException("private root detail");
+            Bundle result=new Bundle();result.putBoolean("started",rootRecorder);
+            if(rootRecorder)result.putString("path","private/"+request.getString("name")+".part");return result;}
+          if(method.equals("stop_both_sides_recording")){bothSidesStops.add(request);return new Bundle();}
           if(method.equals("delete_call_recording")){deletes++;return new Bundle();}
           if(method.equals("finish_call_recording")){finishes.add(request);return new Bundle();}
           if(method.equals("recover_call_recordings")){recovers++;return new Bundle();}

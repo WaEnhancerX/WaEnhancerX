@@ -945,7 +945,7 @@
     <string name="waex_ui_audio_saved_v36" formatted="false">"Audio guardado (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"No se pudo guardar este archivo de audio"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Audio de llamada"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Si es compatible"</string>
+    <string name="waex_ui_call_audio_both_voices_root" formatted="false">"Ambas voces con root"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Audio estándar"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"Comunicación / micrófono"</string>
     <string name="waex_l10n_switch_release">"Cambiar a Release"</string>

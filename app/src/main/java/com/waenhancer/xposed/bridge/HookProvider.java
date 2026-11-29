@@ -7,10 +7,12 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -26,6 +28,7 @@ import com.waenhancer.calls.CallRecordingFinalizer;
 import com.waenhancer.calls.CallRecordingRecord;
 import com.waenhancer.calls.CallRecordingStore;
 import com.waenhancer.calls.RecordingOutputFiles;
+import com.waenhancer.calls.bothsides.BothSidesSessions;
 import com.waenhancer.core.transcription.TranscriptionRequestHandler;
 import com.waenhancer.licensing.LicenseManager;
 import com.waenhancer.licensing.ProFeatureGate;
@@ -135,12 +138,9 @@ public class HookProvider extends ContentProvider {
 
             if ("create_call_recording".equals(method)) {
                 if (extras == null) return null;
-                String requestedName = extras.getString("name", "Call.m4a");
-                String safeName = RecordingOutputFiles.safeName(requestedName);
+                String safeName = RecordingOutputFiles.safeName(extras.getString("name", "Call.m4a"));
                 if (safeName == null) return null;
-                File base = context.getExternalFilesDir(null);
-                if (base == null) base = context.getFilesDir();
-                File directory = new File(base, "CallRecordings");
+                File directory = callRecordingsDirectory(context);
                 final File output;
                 try {
                     output = RecordingOutputFiles.reservePartial(directory, safeName);
@@ -157,17 +157,8 @@ public class HookProvider extends ContentProvider {
                     result.putString("path", output.getAbsolutePath());
                     String callId = extras.getString("call_id");
                     if (callId != null && !callId.isEmpty()) {
-                        CallRecordingStore.get(context).begin(new CallRecordingRecord(
-                                callId,
-                                extras.getString("contact_jid"),
-                                extras.getString("contact_name", "Unknown contact"),
-                                extras.getString("direction", "unknown"),
-                                extras.getString("target_package", "unknown"),
-                                extras.getLong("started_at", System.currentTimeMillis()),
-                                null,
-                                new File(directory, safeName).getAbsolutePath(),
-                                "recording",
-                                false));
+                        CallRecordingStore.get(context).begin(
+                                newCallRecording(extras, callId, new File(directory, safeName)));
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
@@ -178,6 +169,55 @@ public class HookProvider extends ContentProvider {
                     output.delete();
                     return null;
                 }
+            }
+
+            if ("start_both_sides_recording".equals(method)) {
+                // "Call audio" on a rooted phone: a root recorder writes the mic and the far side
+                // into the call's .part file. started=false means the hook records the mic instead.
+                Bundle result = new Bundle();
+                result.putBoolean("started", false);
+                if (extras == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return result;
+                String callId = extras.getString("call_id");
+                String safeName = RecordingOutputFiles.safeName(extras.getString("name"));
+                if (callId == null || callId.isEmpty() || safeName == null || !safeName.endsWith(".m4a")) {
+                    return result;
+                }
+                File directory = callRecordingsDirectory(context);
+                File finalFile = new File(directory, safeName);
+                final File partial;
+                try {
+                    partial = RecordingOutputFiles.reservePartial(directory, safeName);
+                } catch (IOException ignored) {
+                    return result;
+                }
+                if (partial == null) return result;
+                CallRecordingStore store = CallRecordingStore.get(context);
+                try {
+                    // The row exists before the recorder runs, so a crash at any point is recovered.
+                    store.begin(newCallRecording(extras, callId, finalFile));
+                } catch (RuntimeException ignored) {
+                    partial.delete();
+                    return result;
+                }
+                if (bothSidesSessions(context).start(callId, partial,
+                        context.getApplicationInfo().sourceDir, callerUid)) {
+                    result.putBoolean("started", true);
+                    result.putString("path", partial.getAbsolutePath());
+                    return result;
+                }
+                partial.delete();
+                store.deleteByPath(finalFile.getAbsolutePath());
+                return result;
+            }
+
+            if ("stop_both_sides_recording".equals(method)) {
+                if (extras == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return writeResult(false);
+                String callId = extras.getString("call_id");
+                String safeName = RecordingOutputFiles.safeName(extras.getString("name"));
+                if (callId == null || callId.isEmpty() || safeName == null) return writeResult(false);
+                // Returns once the recorder flushed and exited; the hook then asks for the finish.
+                File partial = RecordingOutputFiles.partialFile(new File(callRecordingsDirectory(context), safeName));
+                return writeResult(bothSidesSessions(context).stop(callId, partial));
             }
 
             if ("finish_call_recording".equals(method)) {
@@ -207,10 +247,7 @@ public class HookProvider extends ContentProvider {
                     result.putBoolean("deleted", false);
                     return result;
                 }
-                File base = context.getExternalFilesDir(null);
-                if (base == null) base = context.getFilesDir();
-                File recordings = new File(base, "CallRecordings");
-                File target = new File(recordings, safeName);
+                File target = new File(callRecordingsDirectory(context), safeName);
                 boolean deleted = target.delete();
                 deleted |= RecordingOutputFiles.partialFile(target).delete();
                 CallRecordingStore.get(context).deleteByPath(target.getAbsolutePath());
@@ -463,6 +500,48 @@ public class HookProvider extends ContentProvider {
         } finally {
             Binder.restoreCallingIdentity(token);
         }
+    }
+
+    private static BothSidesSessions bothSides;
+
+    private static File callRecordingsDirectory(@NonNull Context context) {
+        File base = context.getExternalFilesDir(null);
+        if (base == null) base = context.getFilesDir();
+        return new File(base, "CallRecordings");
+    }
+
+    private static CallRecordingRecord newCallRecording(@NonNull Bundle extras, @NonNull String callId,
+                                                        @NonNull File finalFile) {
+        return new CallRecordingRecord(
+                callId,
+                extras.getString("contact_jid"),
+                extras.getString("contact_name", "Unknown contact"),
+                extras.getString("direction", "unknown"),
+                extras.getString("target_package", "unknown"),
+                extras.getLong("started_at", System.currentTimeMillis()),
+                null,
+                finalFile.getAbsolutePath(),
+                "recording",
+                false);
+    }
+
+    /** One recorder registry per app process; it outlives single provider calls. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static synchronized BothSidesSessions bothSidesSessions(@NonNull Context context) {
+        if (bothSides == null) {
+            Context app = context.getApplicationContext();
+            bothSides = BothSidesSessions.standard(HookProvider::startAsRoot,
+                    (callId, endedAt) -> CallRecordingFinalizer.get(app).finishCall(callId, endedAt));
+        }
+        return bothSides;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static Process startAsRoot(String command, File output) throws IOException {
+        // The recorder's standard output is the .part file, opened here by its owner.
+        return new ProcessBuilder("su", "-c", command)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(output))
+                .start();
     }
 
     @Nullable

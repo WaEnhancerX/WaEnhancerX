@@ -973,7 +973,6 @@
     <string name="waex_ui_audio_saved_v36" formatted="false">"ऑडियो सहेजा गया (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"इस ऑडियो फ़ाइल को सहेजने में असमर्थ"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"कॉल ऑडियो"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"यदि समर्थित है"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"मानक ऑडियो"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"संचार/माइक"</string>
     <string name="waex_l10n_switch_release">"रिलीज़ पर स्विच करें"</string>

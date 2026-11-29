@@ -973,7 +973,6 @@
     <string name="waex_ui_audio_saved_v36" formatted="false">"آڈیو محفوظ ہو گیا (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"اس آڈیو فائل کو محفوظ نہیں کیا جا سکتا"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"کال آڈیو"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"اگر سپورٹ کی جاتی ہو"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"معیاری آڈیو"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"رابطہ / مائیک"</string>
     <string name="waex_l10n_switch_release">"ریلیز میں سوئچ کریں"</string>

@@ -3,6 +3,7 @@ import com.whatsapp.voipcalling.VoipActivityV2;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaRecorder;
+import android.os.Bundle;
 import com.waenhancer.xposed.features.media.CallRecordingHook;
 import com.whatsapp.calling.infra.voipcalling.CallInfo;
 import com.whatsapp.calling.infra.voipcalling.CallLogInfo;
@@ -352,6 +353,67 @@ public class CallRecordingLifecycleChecks {
         ((ScheduledExecutorService)value).shutdownNow();
     }
 
+    /** "Call audio" asks the app for the root both-voices recorder first and falls back to MediaRecorder. */
+    private static void bothSides() throws Throwable {
+        try(Fixture f=new Fixture()) {
+            f.preferences.values.put("call_recording_use_root",true);f.preferences.values.put("call_recording_format","opus");
+            f.context.resolver.rootRecorder=true;
+            f.active("R");
+            check(f.context.resolver.bothSidesStarts.size()==1,"Call audio did not ask for the both-voices recorder");
+            Bundle start=f.context.resolver.bothSidesStarts.get(0);
+            check("R".equals(start.getString("call_id")) && start.getString("name").endsWith(".m4a"),
+                    "The both-voices request must name an .m4a recording for this call");
+            check(start.values.get("started_at") instanceof Long && "com.whatsapp".equals(start.getString("target_package")),
+                    "The both-voices request lost the call index fields");
+            check(MediaRecorder.instances.isEmpty() && f.context.resolver.creates==0,
+                    "A running root recorder must own the file; MediaRecorder also recorded");
+            f.state(CallState.ACTIVE,CallState.NONE,"R");f.scheduler.drain();
+            check(!f.recording(),"The end of the call did not stop the both-voices recording");
+            check(f.context.resolver.bothSidesStops.size()==1 && "R".equals(f.context.resolver.bothSidesStops.get(0).getString("call_id"))
+                    && start.getString("name").equals(f.context.resolver.bothSidesStops.get(0).getString("name")),
+                    "The stop request must name the same call and file");
+            List<String> calls=f.context.resolver.calls;
+            check(calls.indexOf("stop_both_sides_recording")<calls.indexOf("finish_call_recording")
+                    && f.context.resolver.finishes.size()==1,"The file must be finished after the recorder flushed, exactly once");
+            check(f.context.resolver.deletes==0,"A both-voices recording was deleted");
+        }
+        try(Fixture f=new Fixture()) {
+            f.preferences.values.put("call_recording_use_root",true);f.preferences.values.put("call_recording_format","opus");
+            f.active("N");
+            check(f.context.resolver.bothSidesStarts.size()==1,"Call audio did not try the both-voices recorder");
+            check(f.context.resolver.creates==1 && MediaRecorder.instances.size()==1,"No root: the recording must fall back to MediaRecorder");
+            check(MediaRecorder.instances.get(0).source==4 && MediaRecorder.instances.get(0).outputFormat==MediaRecorder.OutputFormat.OGG,
+                    "The fallback must record exactly as before: the call source first, in the chosen format");
+            check(calls(f).indexOf("start_both_sides_recording")<calls(f).indexOf("create_call_recording"),"Fallback order changed");
+            f.state(CallState.ACTIVE,CallState.NONE,"N");f.scheduler.drain();
+            check(f.context.resolver.bothSidesStops.isEmpty() && MediaRecorder.instances.get(0).stops==1,
+                    "A MediaRecorder fallback must stop MediaRecorder, not the root recorder");
+            check(f.context.resolver.finishes.size()==1 && "N".equals(f.context.resolver.finishes.get(0).getString("call_id")),
+                    "The fallback recording was not finished");
+        }
+        try(Fixture f=new Fixture()) {
+            f.preferences.values.put("call_recording_use_root",true);f.context.resolver.rootBridgeThrows=true;
+            f.active("T");
+            check(MediaRecorder.instances.size()==1 && f.context.resolver.creates==1,"A failing root bridge must fall back to MediaRecorder");
+            check(XposedBridge.logs.stream().noneMatch(s->s.contains("private")),"Root failure diagnostics expose exception details");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.rootRecorder=true;
+            f.active("S");
+            check(f.context.resolver.bothSidesStarts.isEmpty() && MediaRecorder.instances.size()==1,
+                    "Standard audio must never start the root recorder");
+        }
+        try(Fixture f=new Fixture()) {
+            f.preferences.values.put("call_recording_use_root",true);f.context.resolver.rootRecorder=true;
+            f.active("D");
+            f.preferences.enabled(false);f.scheduler.drain();
+            check(!f.recording() && f.context.resolver.bothSidesStops.size()==1 && f.context.resolver.finishes.size()==1,
+                    "Turning recording off mid-call did not stop the both-voices recorder");
+        }
+    }
+
+    private static List<String> calls(Fixture f) { return f.context.resolver.calls; }
+
     public static void main(String[] args) throws Throwable {
         String scenario=args.length==0?"all":args[0];
         switch(scenario) {
@@ -370,8 +432,9 @@ public class CallRecordingLifecycleChecks {
             case "blocked-prepare":blockedPreparation();break;
             case "bounds":boundedWork();break;
             case "crash-safety":crashSafety();break;
+            case "both-sides":bothSides();break;
             case "installation":installation();break;
-            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();crashSafety();break;
+            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();crashSafety();bothSides();break;
             default:throw new IllegalArgumentException(scenario);
         }
         System.out.println("PASS: "+checks+" complete-hook checks; scenario="+scenario);

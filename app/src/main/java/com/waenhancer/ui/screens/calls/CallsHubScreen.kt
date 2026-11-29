@@ -875,7 +875,7 @@ fun CallsHubScreen() {
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             listOf(
-                                                true to (UiText.get(R.string.waex_ui_call_audio_v36, "Call audio") to UiText.get(R.string.waex_ui_call_audio_if_supported_v36, "If supported")),
+                                                true to (UiText.get(R.string.waex_ui_call_audio_v36, "Call audio") to UiText.get(R.string.waex_ui_call_audio_both_voices_root, "Both voices with root")),
                                                 false to (UiText.get(R.string.waex_ui_standard_audio_v36, "Standard audio") to UiText.get(R.string.waex_ui_communication_mic_v36, "Communication / mic"))
                                             ).forEach { (preferCall, labels) ->
                                                 val active = preferCallAudio == preferCall

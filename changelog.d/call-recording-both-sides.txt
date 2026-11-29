@@ -1,0 +1,4 @@
+[Added]
+- Call recording can record both voices of a WhatsApp call on rooted phones with Android 13 or
+  newer. Pick "Call audio" in the call recording settings and grant root. Without root, calls are
+  recorded as before.

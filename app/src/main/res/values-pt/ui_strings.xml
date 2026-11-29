@@ -973,7 +973,6 @@ Reiniciar WhatsApp para aplicar as alterações?"</string>
     <string name="waex_ui_audio_saved_v36" formatted="false">"Áudio salvo (WAEX)"</string>
     <string name="waex_ui_audio_save_failed_v36" formatted="false">"Não foi possível salvar este arquivo de áudio"</string>
     <string name="waex_ui_call_audio_v36" formatted="false">"Chamar áudio"</string>
-    <string name="waex_ui_call_audio_if_supported_v36" formatted="false">"Se suportado"</string>
     <string name="waex_ui_standard_audio_v36" formatted="false">"Áudio padrão"</string>
     <string name="waex_ui_communication_mic_v36" formatted="false">"Comunicação / microfone"</string>
     <string name="waex_l10n_switch_release">"Mudar para lançamento"</string>

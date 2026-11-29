@@ -42,6 +42,7 @@ PRODUCTION = [
     PKG / "calls/AdtsRemuxer.java",
     PKG / "calls/CallRecordingFinalizer.kt",
     PKG / "calls/CallRecordingStore.kt",
+    PKG / "calls/bothsides/BothSidesSessions.java",
     PKG / "config/PreferenceSchema.java",
     PKG / "utils/DeclaredWhatsAppTargets.java",
     PKG / "utils/ContactIdentityPolicy.java",
@@ -311,6 +312,7 @@ def service_contracts(provider):
     fixtures = {
         "androidx/annotation/NonNull.java": "package androidx.annotation;public @interface NonNull{}",
         "androidx/annotation/Nullable.java": "package androidx.annotation;public @interface Nullable{}",
+        "androidx/annotation/RequiresApi.java": "package androidx.annotation;public @interface RequiresApi{int value() default 1;int api() default 1;}",
         "com/waenhancer/utils/WhatsAppPackageDetector.java": """package com.waenhancer.utils;
 public final class WhatsAppPackageDetector {
  public static java.util.Set<String> getSupportedPackages(android.content.Context context){return DeclaredWhatsAppTargets.packages();}
