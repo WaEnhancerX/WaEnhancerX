@@ -265,6 +265,8 @@ public class CallRecordingLifecycleChecks {
             check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
             check(f.context.resolver.finishes.size()==1 && Boolean.FALSE.equals(f.context.resolver.finishes.get(0).values.get("successful")),
                     "A failed stop() was not handed to the provider with its stop result");
+            check("rec-1".equals(f.context.resolver.finishes.get(0).getString("recording_id")),
+                    "The finish request does not name the recording the provider created");
         }
     }
 

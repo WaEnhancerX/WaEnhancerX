@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import com.waenhancer.config.PreferenceRestartTracker;
 import com.waenhancer.config.PreferenceSchema;
 import com.waenhancer.calls.CallRecordingFinalizer;
@@ -158,7 +159,9 @@ public class HookProvider extends ContentProvider {
                     result.putString("path", output.getAbsolutePath());
                     String callId = extras.getString("call_id");
                     if (callId != null && !callId.isEmpty()) {
-                        CallRecordingStore.get(context).begin(new CallRecordingRecord(
+                        // Finish must name this id, so a stale request never touches a newer recording.
+                        String recordingId = UUID.randomUUID().toString();
+                        boolean added = CallRecordingStore.get(context).begin(new CallRecordingRecord(
                                 callId,
                                 extras.getString("contact_jid"),
                                 extras.getString("contact_name", "Unknown contact"),
@@ -167,12 +170,13 @@ public class HookProvider extends ContentProvider {
                                 extras.getLong("started_at", System.currentTimeMillis()),
                                 null,
                                 output.getAbsolutePath(),
-                                "recording",
-                                false));
+                                "recording", false, recordingId, CallRecordingFinalizer.currentBootId(), null));
+                        if (!added) throw new IllegalStateException("The call is still being recorded");
+                        result.putString("recording_id", recordingId);
                         // The hook keeps this token until it has stopped; its death means the
                         // hooked process died mid-call.
                         IBinder writer = extras.getBinder("writer");
-                        if (writer != null) CallRecordingFinalizer.writers(context).register(callId, writer);
+                        if (writer != null) CallRecordingFinalizer.writers(context).register(recordingId, writer);
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
@@ -191,7 +195,7 @@ public class HookProvider extends ContentProvider {
                 if (callId == null || callId.isEmpty()) return writeResult(false);
                 // The file is judged by its content; the caller's stop() outcome is not proof.
                 return recordingResult(CallRecordingFinalizer.get(context).finishCall(
-                        callId, extras.getLong("ended_at", System.currentTimeMillis())));
+                        callId, extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis())));
             }
 
             if ("recover_call_recordings".equals(method)) {
@@ -229,14 +233,11 @@ public class HookProvider extends ContentProvider {
                 File base = context.getExternalFilesDir(null);
                 if (base == null) base = context.getFilesDir();
                 File target = new File(new File(base, "CallRecordings"), safeName);
-                boolean deleted = target.delete();
-                boolean rowChanged = CallRecordingStore.get(context).deleteByPath(target.getAbsolutePath());
+                // The row stays when the file could not be deleted.
+                CallRecordingFinalizer.Deletion deletion = CallRecordingFinalizer.get(context).deleteRecording(target);
                 Bundle result = new Bundle();
-                result.putBoolean("deleted", deleted);
-                result.putBoolean("row_changed", rowChanged);
-                ArrayList<String> files = new ArrayList<>();
-                if (deleted) files.add(target.getAbsolutePath());
-                result.putStringArrayList("deleted_files", files);
+                result.putBoolean("deleted", deletion.getFileDeleted());
+                result.putBoolean("row_changed", deletion.getRowChanged());
                 return result;
             }
 

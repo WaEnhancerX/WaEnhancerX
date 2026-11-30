@@ -1,8 +1,8 @@
 [Fixes]
 - A call recording cut off by a WhatsApp crash no longer stays stuck as "recording". It is
-  finished when WhatsApp or WaEnhancerX starts again, and only once the recorder is gone.
-- A failed recorder stop no longer deletes the recorded file. Unreadable files are marked
-  failed and kept, and only empty files are removed.
+  finished once its recorder is proven gone: the hooked process died, or the phone restarted.
+- A failed recorder stop no longer deletes the recorded file. Files without proven audio are
+  marked failed and kept, and only files proven to hold no audio are removed.
 
 [Improvements]
 - Recordings finished after an interruption show a "Recovered" label in the Recordings list.

@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.io.File
 import org.json.JSONObject
 
-data class CallRecordingRecord(
+data class CallRecordingRecord @JvmOverloads constructor(
     val callId: String,
     val contactJid: String?,
     val contactName: String,
@@ -18,7 +18,13 @@ data class CallRecordingRecord(
     val recordingPath: String,
     val status: String,
     /** True when the call was interrupted and its file was finished afterwards. */
-    val recovered: Boolean = false
+    val recovered: Boolean = false,
+    /** Generated for each recording; a finish must name it. Null only for rows from version 1. */
+    val recordingId: String? = null,
+    /** The kernel boot id when the recording started; a different boot id proves its writer is gone. */
+    val bootId: String? = null,
+    /** `elapsedRealtime` from which the file is final: its writer finished, or died and settled. */
+    val writerDoneAt: Long? = null
 )
 
 /** Durable one-row-per-call index; audio files are never the source of call identity. */
@@ -36,43 +42,61 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                 started_at INTEGER NOT NULL,
                 ended_at INTEGER,
                 recording_path TEXT NOT NULL UNIQUE,
-                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed')),
-                recovered INTEGER NOT NULL DEFAULT 0
+                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed'))
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX call_recordings_started_at ON call_recordings(started_at DESC)")
+        onUpgrade(db, 1, VERSION)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Adds a column only; existing rows keep every value and read as not recovered.
-        if (oldVersion < 2) db.execSQL("ALTER TABLE call_recordings ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0")
+        // Adds columns only; existing rows keep every value and read as not recovered, with no
+        // recording id, boot id or writer evidence.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE call_recordings ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE call_recordings ADD COLUMN recording_id TEXT")
+            db.execSQL("ALTER TABLE call_recordings ADD COLUMN boot_id TEXT")
+            db.execSQL("ALTER TABLE call_recordings ADD COLUMN writer_done_at INTEGER")
+            db.execSQL("CREATE UNIQUE INDEX call_recordings_recording_id ON call_recordings(recording_id)")
+        }
     }
 
-    fun begin(record: CallRecordingRecord) {
-        writableDatabase.insertWithOnConflict(
-            "call_recordings", null, record.values(), SQLiteDatabase.CONFLICT_REPLACE
-        )
+    /** Adds a row, replacing a finished row of the same call. False while that row is still `recording`. */
+    fun begin(record: CallRecordingRecord): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("call_recordings", "call_id = ? AND status != 'recording'", arrayOf(record.callId))
+            val added = db.insertWithOnConflict("call_recordings", null, record.values(), SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            if (added) db.setTransactionSuccessful()
+            return added
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun find(callId: String): CallRecordingRecord? = query("call_id = ?", arrayOf(callId)).firstOrNull()
 
-    /** Returns true when a row still in `recording` state was updated. */
-    fun markCompleted(callId: String, endedAt: Long, recovered: Boolean): Boolean =
-        finishRow(callId, ContentValues().apply {
+    fun findRecording(recordingId: String): CallRecordingRecord? =
+        query("recording_id = ?", arrayOf(recordingId)).firstOrNull()
+
+    /** Records when the file of a recording still in `recording` state is final. True when stored. */
+    fun markWriterDone(recordingId: String, doneAt: Long): Boolean =
+        writableDatabase.update("call_recordings", ContentValues().apply { put("writer_done_at", doneAt) },
+            "recording_id = ? AND status = 'recording'", arrayOf(recordingId)) == 1
+
+    /** Moves exactly [row], as read, to [status]. False when the row changed meanwhile or was not updated. */
+    fun setStatus(row: CallRecordingRecord, status: String, endedAt: Long, recovered: Boolean): Boolean {
+        val values = ContentValues().apply {
             put("ended_at", endedAt)
-            put("status", "completed")
+            put("status", status)
             put("recovered", if (recovered) 1 else 0)
-        })
-
-    /** Returns true when a row still in `recording` state was updated. */
-    fun markFailed(callId: String, endedAt: Long): Boolean =
-        finishRow(callId, ContentValues().apply {
-            put("ended_at", endedAt)
-            put("status", "failed")
-        })
-
-    private fun finishRow(callId: String, values: ContentValues): Boolean =
-        writableDatabase.update("call_recordings", values, "call_id = ? AND status = 'recording'", arrayOf(callId)) == 1
+        }
+        val sameRecording = if (row.recordingId == null) "recording_id IS NULL" else "recording_id = ?"
+        val arguments = listOfNotNull(row.callId, row.status, row.recordingId).toTypedArray()
+        return writableDatabase.update("call_recordings", values,
+            "call_id = ? AND status = ? AND $sameRecording", arguments) == 1
+    }
 
     /** Returns true when a row was removed. */
     fun deleteByPath(path: String): Boolean =
@@ -96,7 +120,10 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                     endedAt = cursor.getColumnIndexOrThrow("ended_at").let { if (cursor.isNull(it)) null else cursor.getLong(it) },
                     recordingPath = cursor.getString(cursor.getColumnIndexOrThrow("recording_path")),
                     status = cursor.getString(cursor.getColumnIndexOrThrow("status")),
-                    recovered = cursor.getInt(cursor.getColumnIndexOrThrow("recovered")) != 0
+                    recovered = cursor.getInt(cursor.getColumnIndexOrThrow("recovered")) != 0,
+                    recordingId = cursor.getString(cursor.getColumnIndexOrThrow("recording_id")),
+                    bootId = cursor.getString(cursor.getColumnIndexOrThrow("boot_id")),
+                    writerDoneAt = cursor.getColumnIndexOrThrow("writer_done_at").let { if (cursor.isNull(it)) null else cursor.getLong(it) }
                 )
             }
         }
@@ -138,6 +165,9 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         put("recording_path", recordingPath)
         put("status", status)
         put("recovered", if (recovered) 1 else 0)
+        put("recording_id", recordingId)
+        put("boot_id", bootId)
+        if (writerDoneAt == null) putNull("writer_done_at") else put("writer_done_at", writerDoneAt)
     }
 
     companion object {

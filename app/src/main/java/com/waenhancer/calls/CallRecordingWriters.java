@@ -7,27 +7,18 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Knows which call recordings still have a live writer, from Binder tokens.
- *
- * <p>The hook sends a fresh Binder token with {@code create_call_recording} and keeps it until it
- * has stopped and closed the file. The provider links to the token's death: the kernel reports
- * it when the hooked process dies, for any reason. So a recording is only finalized on positive
- * evidence that its writer is gone: a finish request, or the death of the token.
- *
- * <p>Tokens live in this process. When the WaEnhancerX process itself was restarted during a call,
- * the state is {@link State#UNKNOWN} and the finalizer falls back to the boot time and a long
- * quiet time (see {@link CallRecordingFinalizer}).
+ * Watches the writers of call recordings through Binder tokens, keyed by recording id. The hook
+ * holds its token until it has stopped and closed the file; the kernel reports the token's death
+ * when the hooked process dies, for any reason. Links live in this process only, so the listener
+ * stores each death in the row (see {@link CallRecordingFinalizer#writerDied}).
  */
 public final class CallRecordingWriters {
-    public enum State { ALIVE, DEAD, UNKNOWN }
-
-    /** Called on a Binder thread when a writer dies before finishing its call. */
+    /** Called on a Binder thread when a writer dies before finishing its recording. */
     public interface DeathListener {
-        void onWriterDied(String callId);
+        void onWriterDied(String recordingId);
     }
 
     private final Map<String, Link> links = new HashMap<>();
-    private final Map<String, Boolean> dead = new HashMap<>();
     private final DeathListener listener;
 
     public CallRecordingWriters(DeathListener listener) {
@@ -35,32 +26,30 @@ public final class CallRecordingWriters {
     }
 
     private final class Link implements IBinder.DeathRecipient {
-        final String callId;
+        final String recordingId;
         final IBinder token;
 
-        Link(String callId, IBinder token) {
-            this.callId = callId;
+        Link(String recordingId, IBinder token) {
+            this.recordingId = recordingId;
             this.token = token;
         }
 
         @Override
         public void binderDied() {
             synchronized (CallRecordingWriters.this) {
-                if (links.get(callId) != this) return;
-                links.remove(callId);
-                dead.put(callId, Boolean.TRUE);
+                if (links.get(recordingId) != this) return;
+                links.remove(recordingId);
             }
-            listener.onWriterDied(callId);
+            listener.onWriterDied(recordingId);
         }
     }
 
-    /** Tracks the writer of {@code callId}. A token that is already dead counts as a dead writer. */
-    public void register(String callId, IBinder token) {
-        Link link = new Link(callId, token);
+    /** Watches the writer of {@code recordingId}. A token that is already dead reports at once. */
+    public void register(String recordingId, IBinder token) {
+        Link link = new Link(recordingId, token);
         synchronized (this) {
-            Link previous = links.put(callId, link);
+            Link previous = links.put(recordingId, link);
             if (previous != null) unlink(previous);
-            dead.remove(callId);
         }
         try {
             token.linkToDeath(link, 0);
@@ -69,17 +58,10 @@ public final class CallRecordingWriters {
         }
     }
 
-    /** The writer stopped, or its row was finalized; it is no longer tracked. */
-    public synchronized void forget(String callId) {
-        Link link = links.remove(callId);
+    /** The writer finished; its later death means nothing. */
+    public synchronized void forget(String recordingId) {
+        Link link = links.remove(recordingId);
         if (link != null) unlink(link);
-        dead.remove(callId);
-    }
-
-    public synchronized State state(String callId) {
-        Link link = links.get(callId);
-        if (link != null) return link.token.isBinderAlive() ? State.ALIVE : State.DEAD;
-        return dead.containsKey(callId) ? State.DEAD : State.UNKNOWN;
     }
 
     private static void unlink(Link link) {

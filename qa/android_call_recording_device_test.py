@@ -155,8 +155,8 @@ public final class ProbeActivity extends Activity {
     try(SQLiteDatabase db=database(false);Cursor c=db.rawQuery("SELECT COUNT(*) FROM call_recordings WHERE call_id=?",new String[]{id})){
       check(c.moveToFirst(),"missing count");return c.getInt(0);}
   }
-  private void finishRecording(String id,boolean successful){Bundle b=new Bundle();b.putString("call_id",id);
-    b.putLong("ended_at",1730000000999L);b.putBoolean("successful",successful);
+  private void finishRecording(String id,String recordingId){Bundle b=new Bundle();b.putString("call_id",id);
+    b.putString("recording_id",recordingId);b.putLong("ended_at",1730000000999L);b.putBoolean("successful",true);
     Bundle r=getContentResolver().call(endpoint,"finish_call_recording",null,b);
     check(r!=null&&r.getBoolean("success"),"finish rejected");}
   private int providerPid(){
@@ -170,14 +170,15 @@ public final class ProbeActivity extends Activity {
     String[] names=new File("/proc/"+pid+"/fd").list();return names==null?-1:names.length;}
   private void runCases() throws Exception {
     final String first=token+"-first.m4a",firstId=token+"-a",secondId=token+"-b";
-    // An empty moov box: the smallest file the provider accepts as a finished MPEG-4 container.
-    final byte[] original={0,0,0,8,'m','o','o','v'};
+    // The smallest MPEG-4 the provider accepts as audio: one indexed sample in moov, one mdat byte.
+    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,60,'m','o','o','v',0,0,0,52,'t','r','a','k',0,0,0,44,'m','d','i','a',
+      0,0,0,36,'m','i','n','f',0,0,0,28,'s','t','b','l',0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1};
     test("shell_rejection_has_no_file",()->check(!new File(directory,"shell-denied-"+token+".m4a").exists(),"shell created file"));
     test("create_write_finish",()->{
       Bundle result=create(first,firstId);write(result,original);
       check(new File(result.getString("path")).getCanonicalFile().getParentFile().equals(directory.getCanonicalFile()),"wrong output directory");
       check(Arrays.equals(original,read(new File(directory,first))),"first bytes changed");
-      check(rows(firstId)==1,"first metadata missing");finishRecording(firstId,true);
+      check(rows(firstId)==1,"first metadata missing");finishRecording(firstId,result.getString("recording_id"));
     });
     test("provider_uses_separate_process",()->{
       int pid=providerPid();check(pid>0&&pid!=android.os.Process.myPid(),"provider process identity not verified");

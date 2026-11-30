@@ -2,9 +2,10 @@
 """Compile the production call-recording index, writer registry and finalizer; run them on Android's SQLite.
 
 Pinned Robolectric 4.17 on Android API 24 and 34 with real SQLite files and real temporary
-files. Covers the live-writer rule (Binder token, boot time, long quiet time), container checks
-before a row is completed, deletion of files without audio only, per-row errors in the recovery
-sweep, the returned results, the database upgrade from version 1 and the sidecar `recovered` flag.
+files. Covers the writer proof (finish, Binder death plus settle time, another boot), recording
+identity, audio checks before a row is completed, deletion of files without audio only, results
+under injected SQLite and file failures, per-row errors in the recovery sweep, the database
+upgrade from version 1 and the sidecar `recovered` flag.
 The containers are synthetic byte layouts; playback of real recordings is a device check (see
 qa/CALL_RECORDING_CRASH_SAFETY_ACCEPTANCE.md).
 

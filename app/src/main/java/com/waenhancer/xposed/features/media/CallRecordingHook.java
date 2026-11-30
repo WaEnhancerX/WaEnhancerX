@@ -60,6 +60,7 @@ public final class CallRecordingHook extends BaseFeature {
     private volatile String outputPath;
     private volatile String outputName;
     private volatile String outputCallId;
+    private volatile String outputRecordingId;
     // Held until the recorder stopped; the provider treats its death as the end of this writer.
     private volatile Binder writerToken;
 
@@ -284,6 +285,7 @@ public final class CallRecordingHook extends BaseFeature {
                     ? response.getParcelable("descriptor", ParcelFileDescriptor.class)
                     : response.getParcelable("descriptor");
             outputPath = response.getString("path");
+            outputRecordingId = response.getString("recording_id");
             if (destination == null) throw new IllegalStateException("Could not open output file");
 
             boolean preferCallAudio = prefs.getBoolean("call_recording_use_root", false);
@@ -381,10 +383,12 @@ public final class CallRecordingHook extends BaseFeature {
                         "delete_call_recording", null, request);
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         }
-        if (outputCallId != null) {
+        // Only a recording the provider created and named is finished, never a guess by call id.
+        if (outputCallId != null && outputRecordingId != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("call_id", outputCallId);
+                request.putString("recording_id", outputRecordingId);
                 request.putLong("ended_at", System.currentTimeMillis());
                 request.putBoolean("successful", stopped);
                 Bundle response = HookProviderIpc.call(context,
@@ -399,6 +403,7 @@ public final class CallRecordingHook extends BaseFeature {
         outputPath = null;
         outputName = null;
         outputCallId = null;
+        outputRecordingId = null;
     }
 
     private static final class RecordingFormat {

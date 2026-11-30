@@ -20,7 +20,7 @@ public class RecorderCleanupProbe {
  static final String TAG="[probe]", BRIDGE_URI="fixture";
  final AtomicBoolean recording=new AtomicBoolean(false);
  MediaRecorder recorder; ParcelFileDescriptor destination;
- String outputPath,outputName,outputCallId; Object writerToken; Context context=new Context();
+ String outputPath,outputName,outputCallId,outputRecordingId; Object writerToken; Context context=new Context();
  static class MediaRecorder {
   boolean throwsOnStop,throwsOnRelease;int stops,releases,resets;
   void stop(){stops++;if(throwsOnStop)throw new RuntimeException("controlled stop failure");}
@@ -30,7 +30,7 @@ public class RecorderCleanupProbe {
  static class XposedBridge {static void log(String s){}}
  BODY
  static RecorderCleanupProbe fixture(boolean stopFails){
-  RecorderCleanupProbe p=new RecorderCleanupProbe();p.recording.set(true);p.recorder=new MediaRecorder();p.recorder.throwsOnStop=stopFails;p.destination=new ParcelFileDescriptor();p.outputPath="fixture/call.m4a";p.outputName="call.m4a";p.outputCallId="fixture-call";return p;
+  RecorderCleanupProbe p=new RecorderCleanupProbe();p.recording.set(true);p.recorder=new MediaRecorder();p.recorder.throwsOnStop=stopFails;p.destination=new ParcelFileDescriptor();p.outputPath="fixture/call.m4a";p.outputName="call.m4a";p.outputCallId="fixture-call";p.outputRecordingId="fixture-recording";return p;
  }
  public static void main(String[] args){
   for(boolean failure:new boolean[]{false,true}){
@@ -75,7 +75,7 @@ platform={
   public Bundle call(String op,String arg,Bundle b){
    if("delete_call_recording".equals(op)){deletes++;return null;}
    if("finish_call_recording".equals(op)){
-    if(!"fixture-call".equals(b.values.get("call_id")) || !(b.values.get("ended_at") instanceof Long))
+    if(!"fixture-call".equals(b.values.get("call_id")) || !"fixture-recording".equals(b.values.get("recording_id")) || !(b.values.get("ended_at") instanceof Long))
      throw new AssertionError("Invalid recording completion metadata");
     finishes++;success=(Boolean)b.values.get("successful");return null;
    }

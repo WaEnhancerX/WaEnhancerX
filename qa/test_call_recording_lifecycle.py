@@ -48,7 +48,7 @@ STUBS = {
           if(method.equals("recover_call_recordings")){recovers++;Bundle r=new Bundle();r.putBoolean("success",true);return r;}
           if(method.equals("finish_call_recording")){finishes.add(request);Bundle r=new Bundle();r.putBoolean("success",true);return r;}
           if(method.equals("create_call_recording")){creates++;creations.add(request);if(fail)return null;
-            Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);
+            Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);result.putString("recording_id","rec-"+creates);
             result.values.put("descriptor",fd);result.putString("path","private/"+request.getString("name"));return result;}
           if(method.equals("delete_call_recording")){deletes++;return new Bundle();}
           throw new AssertionError("Unexpected IPC operation: "+method);
