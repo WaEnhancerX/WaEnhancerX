@@ -92,10 +92,24 @@ class CallRecordingStore private constructor(context: Context, private val bootI
         query("call_id = ? AND target_package = ? AND recording_id IS NULL AND status = 'recording'", arrayOf(callId, it)).singleOrNull()
     }
 
-    /** Records when the file of a recording still in `recording` state is final. True when stored. */
-    fun markWriterDone(recordingId: String, doneAt: Long): Boolean =
-        writableDatabase.update("call_recordings", ContentValues().apply { put("writer_done_at", doneAt) },
-            "recording_id = ? AND status = 'recording'", arrayOf(recordingId)) == 1
+    /**
+     * Records when the file of a recording still in `recording` state is final. An earlier stored
+     * time stays: a repeated or later proof never moves it forward. True when the row holds a time.
+     */
+    fun markWriterDone(recordingId: String, doneAt: Long): Boolean = markDone("recording_id = ?", arrayOf(recordingId), doneAt)
+
+    /** The same for exactly [row]; a row from a hook built before recording ids has no id. */
+    fun markWriterDone(row: CallRecordingRecord, doneAt: Long): Boolean =
+        markDone(same(row), listOfNotNull(row.recordingPath, row.recordingId).toTypedArray(), doneAt)
+
+    private fun markDone(where: String, arguments: Array<String>, doneAt: Long): Boolean = writableDatabase.compileStatement(
+        "UPDATE call_recordings SET writer_done_at = MIN(COALESCE(writer_done_at, ?), ?) WHERE $where AND status = 'recording'"
+    ).use { statement ->
+        statement.bindLong(1, doneAt)
+        statement.bindLong(2, doneAt)
+        arguments.forEachIndexed { index, argument -> statement.bindString(index + 3, argument) }
+        statement.executeUpdateDelete() == 1
+    }
 
     /** Moves exactly [row], as read, to [status]. False when the row changed meanwhile or was not updated. */
     fun setStatus(row: CallRecordingRecord, status: String, endedAt: Long, recovered: Boolean): Boolean {

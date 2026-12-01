@@ -397,6 +397,60 @@ public class CallRecordingCrashSafetyTest {
         assertEquals(COMPLETED, restarted.finishDeadWriter(id).getOutcome());
     }
 
+    // --- Review 5 --------------------------------------------------------------------------
+    @Test public void aLegacyFinishWhoseUpdateFailsStillStoresItsProof() throws Exception {
+        finalizer.begin(record("OLD", file("old.m4a", m4a(1), NOW), "recording", null), null);
+        failStatusUpdates("ABORT, 'injected'");
+        assertEquals(ERROR, finalizer.finishCall("OLD", null, NOW, true, "com.whatsapp").getOutcome());
+        sql("DROP TRIGGER fail_status");
+        assertEquals("the next sweep in the same boot finishes it", COMPLETED, only(finalizer.recoverInterrupted(), "OLD").getOutcome());
+    }
+
+    @Test public void aFailedRewatchKeepsTheOldWatch() throws Exception {
+        String id = beginRow("REWATCH", file("rewatch.m4a", m4a(1), NOW), "recording");
+        FakeToken old = liveWriter(id);
+        Binder broken = new Binder() {
+            @Override public void linkToDeath(IBinder.DeathRecipient r, int flags) { throw new IllegalStateException("injected"); }
+        };
+        assertThrows(IllegalStateException.class, () -> finalizer.watch(id, broken));
+        assertEquals("the old link stays until a new one exists", 0, old.unlinks);
+        old.die();
+        assertEquals(List.of(id), deaths);
+    }
+
+    @Test public void repeatedSweepsAskForOneWakePerDeadline() throws Exception {
+        String id = beginRow("WAIT", file("wait.m4a", m4a(1), NOW), "recording");
+        assertTrue(finalizer.writerDied(id));
+        for (int i = 0; i < 100; i++) only(finalizer.recoverInterrupted(), "WAIT");
+        assertEquals(1, wakes.size());
+        uptime += SETTLE;
+        assertEquals(COMPLETED, finalizer.finishDeadWriter(id).getOutcome());
+    }
+
+    @Test public void aRepeatedDeathNeverMovesTheStoredDeadline() throws Exception {
+        String id = beginRow("TWICE", file("twice.m4a", m4a(1), NOW), "recording");
+        assertTrue(finalizer.writerDied(id));
+        long deadline = row("TWICE").getWriterDoneAt();
+        uptime += 3_000;
+        assertTrue(finalizer.writerDied(id));
+        assertEquals(deadline, (long) row("TWICE").getWriterDoneAt());
+    }
+
+    @Test public void aHookNamesOnlyRowsOfItsOwnAppCallAndBoot() throws Exception {
+        File audio = file("mine.m4a", m4a(1), NOW);
+        String id = beginRow("MINE", audio, "recording");
+        FakeToken token = liveWriter(id);
+        assertEquals(NOT_RECORDING, finalizer.finishCall("MINE", id, NOW, true, "com.whatsapp.w4b").getOutcome());
+        assertFalse(finalizer.watch(id, new FakeToken(), "com.whatsapp.w4b"));
+        assertFalse(finalizer.deleteRecording(audio, id, "com.whatsapp.w4b", "MINE").getFileDeleted());
+        assertFalse(finalizer.deleteRecording(audio, id, "com.whatsapp", "OTHER").getFileDeleted());
+        boot = "boot-b";
+        assertFalse("a row from another boot", finalizer.watch(id, new FakeToken(), "com.whatsapp"));
+        boot = "boot-a";
+        assertEquals(0, token.unlinks);
+        assertEquals(COMPLETED, finalizer.finishCall("MINE", id, NOW, true, "com.whatsapp").getOutcome());
+    }
+
     @Test public void aDeleteByNameStopsWatchingTheDeletedWriter() throws Exception {
         File audio = file("named.m4a", m4a(1), NOW);
         FakeToken token = liveWriter(beginRow("NAMED", audio, "recording"));
@@ -418,10 +472,12 @@ public class CallRecordingCrashSafetyTest {
 
     // --- Media verdicts as the finalizer applies them --------------------------------------
     @Test public void filesAreKeptUnlessTheyProvablyHoldNoAudio() throws Exception {
+        // notable.m4a: a sound track with no sample table (review 5: deleted before).
         byte[][] bytes = {opus(1), opus(0), new byte[0], m4aCut(), concat(m4aCut(), box("moov")),
-                "not a container".getBytes(), java.util.Arrays.copyOf(opus(1), opus(1).length - 10)};
-        String[] names = {"short.opus", "empty.opus", "zero.m4a", "cut.m4a", "bare.m4a", "junk.opus", "cut.opus"};
-        CallRecordingFinalizer.Outcome[] expected = {COMPLETED, DISCARDED, DISCARDED, FAILED_KEPT, FAILED_KEPT, FAILED_KEPT, FAILED_KEPT};
+                "not a container".getBytes(), java.util.Arrays.copyOf(opus(1), opus(1).length - 10),
+                mp4(new byte[0], box("trak", box("mdia", hdlr("soun"), box("minf"))))};
+        String[] names = {"short.opus", "empty.opus", "zero.m4a", "cut.m4a", "bare.m4a", "junk.opus", "cut.opus", "notable.m4a"};
+        CallRecordingFinalizer.Outcome[] expected = {COMPLETED, DISCARDED, DISCARDED, FAILED_KEPT, FAILED_KEPT, FAILED_KEPT, FAILED_KEPT, FAILED_KEPT};
         for (int i = 0; i < names.length; i++) {
             File audio = file(names[i], bytes[i], NOW);
             beginRow("U" + i, audio, "recording");

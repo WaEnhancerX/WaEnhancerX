@@ -21,6 +21,7 @@ public final class CallRecordingWriters {
 
     private final Map<String, Link> links = new HashMap<>();
     private final Map<String, Long> proofs = new HashMap<>();
+    private final Map<String, Long> wakes = new HashMap<>();
     private final DeathListener listener;
 
     public CallRecordingWriters(DeathListener listener) {
@@ -30,6 +31,7 @@ public final class CallRecordingWriters {
     private final class Link implements IBinder.DeathRecipient {
         final String recordingId;
         final IBinder token;
+        boolean died;
 
         Link(String recordingId, IBinder token) {
             this.recordingId = recordingId;
@@ -39,6 +41,7 @@ public final class CallRecordingWriters {
         @Override
         public void binderDied() {
             synchronized (CallRecordingWriters.this) {
+                died = true;
                 if (links.get(recordingId) != this) return;
                 links.remove(recordingId);
             }
@@ -46,30 +49,52 @@ public final class CallRecordingWriters {
         }
     }
 
-    /** Watches the writer of {@code recordingId}. A token that is already dead reports at once. */
+    /**
+     * Watches the writer of {@code recordingId}. A token that is already dead reports at once. A
+     * replaced watch ends only once the new one is linked; a failed link keeps the old watch.
+     */
     public void register(String recordingId, IBinder token) {
         Link link = new Link(recordingId, token);
+        Link previous;
         synchronized (this) {
-            Link previous = links.put(recordingId, link);
-            if (previous != null) unlink(previous);
+            previous = links.put(recordingId, link);
         }
         try {
             token.linkToDeath(link, 0);
         } catch (RemoteException alreadyDead) {
             link.binderDied();
         } catch (RuntimeException failure) {
-            // Nothing is linked; keep no stale entry for a row the caller now rolls back.
+            boolean previousDied;
             synchronized (this) {
-                links.remove(recordingId, link);
+                previousDied = previous != null && previous.died;
+                if (links.get(recordingId) == link) {
+                    if (previous == null || previousDied) links.remove(recordingId);
+                    else links.put(recordingId, previous);
+                }
             }
+            // The old writer died while this link was tried; its death was not reported yet.
+            if (previousDied) listener.onWriterDied(recordingId);
             throw failure;
         }
+        if (previous != null) unlink(previous);
     }
 
     /** The writer finished; its later death means nothing. */
     public synchronized void forget(String recordingId) {
+        wakes.remove(recordingId);
         Link link = links.remove(recordingId);
         if (link != null) unlink(link);
+    }
+
+    /** True when no wake-up is pending for {@code recordingId} at {@code deadline}; then one is. One entry per recording. */
+    public synchronized boolean wakeAt(String recordingId, long deadline) {
+        Long previous = wakes.put(recordingId, deadline);
+        return previous == null || previous != deadline;
+    }
+
+    /** The wake-up for {@code recordingId} ran. */
+    public synchronized void woke(String recordingId) {
+        wakes.remove(recordingId);
     }
 
     /** Holds proof, as the {@code elapsedRealtime} from which the file is final, until the row stores it. The first proof stays. */

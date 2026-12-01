@@ -189,24 +189,25 @@ public class HookProvider extends ContentProvider {
             }
 
             if ("finish_call_recording".equals(method)) {
-                if (extras == null) return writeResult(false);
-                String callId = extras.getString("call_id");
-                if (callId == null || callId.isEmpty()) return writeResult(false);
+                // Named recording operations act only on rows of the caller's own app (see CallRecordingFinalizer.owned).
+                String callId = extras == null ? null : extras.getString("call_id");
+                String app = targetPackageForCaller(context, callerUid);
+                if (callId == null || callId.isEmpty() || app == null) return writeResult(false);
                 // Hooks built before the close report send only their stop() result.
                 boolean closed = extras.containsKey("closed")
                         ? extras.getBoolean("stopped") && extras.getBoolean("released") && extras.getBoolean("closed")
                         : extras.getBoolean("successful", false);
                 return recordingResult(CallRecordingFinalizer.get(context).finishCall(callId,
-                        extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed,
-                        callerTarget(context, callerUid)));
+                        extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed, app));
             }
 
             if ("watch_call_recording".equals(method)) {
                 // This process restarted; the hook hands over its writer token again.
                 String recordingId = extras == null ? null : extras.getString("recording_id");
                 IBinder writer = extras == null ? null : extras.getBinder("writer");
-                Bundle result = writeResult(recordingId != null && writer != null
-                        && CallRecordingFinalizer.get(context).watch(recordingId, writer));
+                String app = targetPackageForCaller(context, callerUid);
+                Bundle result = writeResult(recordingId != null && writer != null && app != null
+                        && CallRecordingFinalizer.get(context).watch(recordingId, writer, app));
                 result.putBinder("provider", PROCESS_TOKEN);
                 return result;
             }
@@ -238,7 +239,8 @@ public class HookProvider extends ContentProvider {
                 if (extras == null) return null;
                 String requestedName = extras.getString("name", "");
                 String safeName = RecordingOutputFiles.safeName(requestedName);
-                if (safeName == null) {
+                String app = targetPackageForCaller(context, callerUid);
+                if (safeName == null || app == null) {
                     Bundle result = new Bundle();
                     result.putBoolean("deleted", false);
                     return result;
@@ -248,7 +250,7 @@ public class HookProvider extends ContentProvider {
                 File target = new File(new File(base, "CallRecordings"), safeName);
                 // Only the named recording's own file; the row stays when the file could not be deleted.
                 CallRecordingFinalizer.Deletion deletion = CallRecordingFinalizer.get(context)
-                        .deleteRecording(target, extras.getString("recording_id"));
+                        .deleteRecording(target, extras.getString("recording_id"), app, extras.getString("call_id"));
                 Bundle result = new Bundle();
                 result.putBoolean("deleted", deletion.getFileDeleted());
                 result.putBoolean("row_changed", deletion.getRowChanged());
