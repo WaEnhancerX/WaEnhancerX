@@ -57,6 +57,12 @@ public final class CallRecordingWriters {
             token.linkToDeath(link, 0);
         } catch (RemoteException alreadyDead) {
             link.binderDied();
+        } catch (RuntimeException failure) {
+            // Nothing is linked; keep no stale entry for a row the caller now rolls back.
+            synchronized (this) {
+                links.remove(recordingId, link);
+            }
+            throw failure;
         }
     }
 

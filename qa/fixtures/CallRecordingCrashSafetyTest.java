@@ -41,7 +41,7 @@ public class CallRecordingCrashSafetyTest {
     private File recordings;
     private CallRecordingWriters writers;
     private CallRecordingFinalizer finalizer;
-    private final List<String> deaths = new ArrayList<>();
+    private final List<String> deaths = new ArrayList<>(), wakes = new ArrayList<>();
     private long uptime = 10 * MINUTE;
     private String boot = "boot-a";
 
@@ -69,15 +69,16 @@ public class CallRecordingCrashSafetyTest {
     }
 
     private void openStore() throws Exception {
-        Constructor<CallRecordingStore> constructor = CallRecordingStore.class.getDeclaredConstructor(Context.class);
+        Constructor<CallRecordingStore> constructor = CallRecordingStore.class.getDeclaredConstructor(Context.class, kotlin.jvm.functions.Function0.class);
         constructor.setAccessible(true);
-        store = constructor.newInstance(context);
+        store = constructor.newInstance(context, (kotlin.jvm.functions.Function0<String>) () -> boot);
         finalizer = newFinalizer(writers);
     }
 
     /** A finalizer as a provider process would build it from this database and a registry. */
     private CallRecordingFinalizer newFinalizer(CallRecordingWriters registry) {
-        return new CallRecordingFinalizer(store, registry, () -> NOW, () -> uptime, () -> boot);
+        return new CallRecordingFinalizer(store, registry, () -> NOW, () -> uptime, () -> boot,
+                (id, delay) -> { wakes.add(id + "@" + delay); return kotlin.Unit.INSTANCE; });
     }
 
     private FakeToken liveWriter(String recordingId) {
@@ -176,7 +177,7 @@ public class CallRecordingCrashSafetyTest {
         assertEquals(COMPLETED, result.getOutcome());
         assertTrue(result.getRowChanged());
         assertEquals("completed", row("LATE").getStatus());
-        assertTrue(row("LATE").getRecovered());
+        assertFalse("a normal finish is not labelled recovered", row("LATE").getRecovered());
         assertTrue("a failed row that changes nothing is not listed", finalizer.recoverInterrupted().isEmpty());
     }
 
@@ -256,12 +257,15 @@ public class CallRecordingCrashSafetyTest {
     // --- Mixed versions (round 3, point 3) ---------------------------------------------------
     @Test public void aHookBuiltBeforeRecordingIdsFinishesItsOwnRecording() throws Exception {
         CallRecordingRecord legacy = finalizer.begin(record("LEGACY", file("legacy.m4a", m4a(1), NOW), "recording", null), null);
+        finalizer.begin(record("LEGACY", "com.whatsapp.w4b", file("business.m4a", m4a(1), NOW), "recording", null), null);
         assertNull("no writer token: the row gets no recording id", legacy.getRecordingId());
         CallRecordingRecord current = finalizer.begin(record("CURRENT", file("current.m4a", m4a(1), NOW), "recording", null), new FakeToken());
         assertNotNull(current.getRecordingId());
         assertEquals("a finish without an id never touches a row that has one",
-                NOT_RECORDING, finalizer.finishCall("CURRENT", null, NOW, true).getOutcome());
-        assertEquals(COMPLETED, finalizer.finishCall("LEGACY", null, NOW, true).getOutcome());
+                NOT_RECORDING, finalizer.finishCall("CURRENT", null, NOW, true, "com.whatsapp").getOutcome());
+        assertEquals("a finish without an id needs its app", NOT_RECORDING, finalizer.finishCall("LEGACY", null, NOW, true).getOutcome());
+        assertEquals(COMPLETED, finalizer.finishCall("LEGACY", null, NOW, true, "com.whatsapp.w4b").getOutcome());
+        assertEquals("the same call id in Personal was not touched", COMPLETED, finalizer.finishCall("LEGACY", null, NOW, true, "com.whatsapp").getOutcome());
         assertEquals(COMPLETED, finalizer.finishCall("CURRENT", current.getRecordingId(), NOW, true).getOutcome());
     }
 
@@ -345,6 +349,73 @@ public class CallRecordingCrashSafetyTest {
         assertTrue("clients built before recording ids still delete by name", legacy.getFileDeleted() && legacy.getRowChanged());
     }
 
+    // --- Rollback, rejected finishes, wake-ups and labels (review 4) ------------------------
+    @Test public void aFailedCreateLeavesNoRowWriterOrFileBehind() throws Exception {
+        File audio = file("create.m4a", new byte[0], NOW);
+        Binder broken = new Binder() {
+            @Override public void linkToDeath(IBinder.DeathRecipient r, int flags) { throw new IllegalStateException("injected"); }
+        };
+        try {
+            finalizer.begin(record("CREATE", audio, "recording", null), broken);
+            fail("a failed writer registration reaches the provider");
+        } catch (IllegalStateException expected) {
+            // The provider replies null; the hook records nothing.
+        }
+        assertNull("the row is rolled back", row("CREATE"));
+        assertFalse("the reserved file is removed", audio.exists());
+        FakeToken token = new FakeToken();
+        CallRecordingRecord retry = finalizer.begin(record("CREATE", file("create.m4a", new byte[0], NOW), "recording", null), token);
+        assertNotNull("the next create for the call succeeds", retry);
+        // The reply fails after the row was added: the provider abandons the recording.
+        finalizer.abandon(retry);
+        assertNull(row("CREATE"));
+        assertFalse(audio.exists());
+        assertEquals("its writer is no longer watched", 1, token.unlinks);
+        assertNotNull(finalizer.begin(record("CREATE", file("create.m4a", new byte[0], NOW), "recording", null), new FakeToken()));
+    }
+
+    @Test public void aRejectedFinishChangesNoWriterAndNoRow() throws Exception {
+        String id = beginRow("OWN", file("own.m4a", m4a(1), NOW), "recording");
+        FakeToken token = liveWriter(id);
+        assertEquals(NOT_RECORDING, finalizer.finishCall("OTHER", id, NOW, true).getOutcome());
+        assertEquals("a finish for another call leaves this writer watched", 0, token.unlinks);
+        assertEquals("recording", row("OWN").getStatus());
+        token.die();
+        assertEquals(List.of(id), deaths);
+    }
+
+    @Test public void aSweepWaitingOnAStoredDeadlineWakesUpAtIt() throws Exception {
+        String id = beginRow("WAKE", file("wake.m4a", m4a(1), NOW), "recording");
+        liveWriter(beginRow("ALIVE", file("alive.m4a", m4a(1), NOW), "recording"));
+        assertTrue(finalizer.writerDied(id));
+        uptime += 1_000;
+        // The provider restarted before the deadline; only the stored proof is left.
+        CallRecordingFinalizer restarted = newFinalizer(new CallRecordingWriters(deaths::add));
+        assertEquals(WRITER_ALIVE, only(restarted.recoverInterrupted(), "WAKE").getOutcome());
+        assertEquals("one wake-up at the stored deadline, none for a live writer", List.of(id + "@" + (SETTLE - 1_000)), wakes);
+        uptime += SETTLE - 1_000;
+        assertEquals(COMPLETED, restarted.finishDeadWriter(id).getOutcome());
+    }
+
+    @Test public void aDeleteByNameStopsWatchingTheDeletedWriter() throws Exception {
+        File audio = file("named.m4a", m4a(1), NOW);
+        FakeToken token = liveWriter(beginRow("NAMED", audio, "recording"));
+        CallRecordingFinalizer.Deletion deletion = finalizer.deleteRecording(audio, null);
+        assertTrue(deletion.getFileDeleted() && deletion.getRowChanged());
+        assertEquals("a delete without a recording id finds the row by its path", 1, token.unlinks);
+    }
+
+    @Test public void onlyAPlayableRecoveredRecordingIsLabelledRecovered() throws Exception {
+        String id = beginRow("BAD", file("bad.m4a", m4aCut(), NOW), "recording");
+        assertTrue(finalizer.writerDied(id));
+        uptime += SETTLE;
+        assertEquals(FAILED_KEPT, only(finalizer.recoverInterrupted(), "BAD").getOutcome());
+        assertFalse("a failed recovery is not labelled Recovered", row("BAD").getShowsRecovered());
+        file("bad.m4a", m4a(1), NOW);
+        assertEquals(COMPLETED, only(finalizer.recoverInterrupted(), "BAD").getOutcome());
+        assertTrue("its file completed later, so now it is", row("BAD").getShowsRecovered());
+    }
+
     // --- Media verdicts as the finalizer applies them --------------------------------------
     @Test public void filesAreKeptUnlessTheyProvablyHoldNoAudio() throws Exception {
         byte[][] bytes = {opus(1), opus(0), new byte[0], m4aCut(), concat(m4aCut(), box("moov")),
@@ -377,7 +448,7 @@ public class CallRecordingCrashSafetyTest {
     }
 
     @Test public void aFailedRowUpdateDeletesNothingAndTheNextSweepFinishes() throws Exception {
-        liveWriter(beginRow("RETRY", file("retry.m4a", m4a(1), NOW), "recording"));
+        FakeToken writer = liveWriter(beginRow("RETRY", file("retry.m4a", m4a(1), NOW), "recording"));
         File none = file("none.opus", opus(0), NOW);
         beginRow("NONE", none, "recording");
         failStatusUpdates("ABORT, 'injected'");
@@ -387,9 +458,12 @@ public class CallRecordingCrashSafetyTest {
         assertTrue(result.getDeleted().isEmpty());
         assertTrue("the file stays while its row could not change", none.isFile());
         assertEquals("recording", row("RETRY").getStatus());
+        assertEquals("the writer stays watched while its row could not change", 0, writer.unlinks);
+        assertNotNull(writer.recipient);
         sql("DROP TRIGGER fail_status");
         List<CallRecordingFinalizer.Result> results = finalizer.recoverInterrupted();
         assertEquals("no waiting: the writer said it finished", COMPLETED, only(results, "RETRY").getOutcome());
+        assertEquals("a finished row stops watching its writer", 1, writer.unlinks);
         assertEquals(DISCARDED, only(results, "NONE").getOutcome());
     }
 
@@ -469,10 +543,12 @@ public class CallRecordingCrashSafetyTest {
         db.execSQL("INSERT INTO call_recordings VALUES('V1-DONE','1@s.whatsapp.net','Sam','outgoing','com.whatsapp',100,200,'/x/a.m4a','completed')");
         db.execSQL("INSERT INTO call_recordings VALUES('V1-OPEN','2@s.whatsapp.net','Kim','incoming','com.whatsapp.w4b',300,NULL,'"
                 + file("b.m4a", m4a(1), NOW).getAbsolutePath() + "','recording')");
+        db.execSQL("INSERT INTO call_recordings VALUES('V1-STUCK','3@s.whatsapp.net','Lee','incoming','com.whatsapp',250,NULL,'"
+                + file("s.m4a", m4a(1), NOW).getAbsolutePath() + "','recording')");
         db.setVersion(1);
         db.close();
         openStore();
-        assertEquals(2, store.all().size());
+        assertEquals(3, store.all().size());
         CallRecordingRecord row = row("V1-OPEN");
         assertEquals("recording", row.getStatus());
         assertEquals("Kim", row.getContactName());
@@ -493,6 +569,9 @@ public class CallRecordingCrashSafetyTest {
                 store.begin(record("V1-OPEN", file("c.m4a", m4a(1), NOW), "recording", "after-upgrade")));
         assertEquals("an old row has no proof that its writer is gone", WRITER_ALIVE, only(finalizer.recoverInterrupted(), "V1-OPEN").getOutcome());
         assertEquals("a hook built before recording ids can still finish its own row",
-                COMPLETED, finalizer.finishCall("V1-OPEN", null, 400, true).getOutcome());
+                COMPLETED, finalizer.finishCall("V1-OPEN", null, 400, true, "com.whatsapp.w4b").getOutcome());
+        boot = "boot-b";
+        assertEquals("a row stuck before the update finishes after the next reboot",
+                COMPLETED, only(finalizer.recoverInterrupted(), "V1-STUCK").getOutcome());
     }
 }

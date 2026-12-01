@@ -5,8 +5,7 @@ Pinned Robolectric 4.17 on Android API 24 and 34 with real SQLite files and real
 files. Covers the writer proof, held proof, a restarted provider, older hooks, recording identity,
 how media verdicts change rows and files, injected SQLite and file failures, the sweep, the
 version 1 upgrade and sidecars. Media builders come from qa/fixtures/RecordingMediaChecks.java.
-The containers are synthetic byte layouts; playback of real recordings is a device check (see
-qa/CALL_RECORDING_CRASH_SAFETY_ACCEPTANCE.md).
+The containers are synthetic byte layouts; playback of real recordings is a device check.
 
 Needs JDK 17+, Maven, a Kotlin compiler and network for the first dependency download.
 """

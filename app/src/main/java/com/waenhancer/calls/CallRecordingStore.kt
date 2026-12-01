@@ -2,6 +2,7 @@ package com.waenhancer.calls
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.io.File
@@ -25,17 +26,22 @@ data class CallRecordingRecord @JvmOverloads constructor(
     val bootId: String? = null,
     /** `elapsedRealtime` from which the file is final: its writer finished, or died and settled. */
     val writerDoneAt: Long? = null
-)
+) {
+    /** The "Recovered" label: a recovered call whose audio plays. A failed recovery keeps [recovered] but shows no label. */
+    val showsRecovered: Boolean get() = recovered && status == "completed"
+}
 
 /** Durable index with one row per recording; audio files are never the source of call identity. */
-class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelper(
+class CallRecordingStore private constructor(context: Context, private val bootId: () -> String?) : SQLiteOpenHelper(
     context.applicationContext, DATABASE_NAME, null, VERSION
 ) {
     override fun onCreate(db: SQLiteDatabase) = createTable(db)
 
     /**
      * Version 2 keys rows by recording, not by call. SQLite cannot drop a primary key in place, so
-     * the table is copied; old rows keep their values and have no recording id or proof.
+     * the table is copied; old rows keep their values and have no recording id or proof. A row
+     * still recording gets this boot's id, so the next boot proves its writer gone. All of this
+     * runs in the upgrade's one transaction: a throw rolls it back. There is no downgrade.
      */
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion >= 2) return
@@ -44,6 +50,8 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         createTable(db)
         val columns = "call_id, contact_jid, contact_name, direction, target_package, started_at, ended_at, recording_path, status"
         db.execSQL("INSERT INTO call_recordings ($columns) SELECT $columns FROM call_recordings_v1")
+        bootId()?.let { db.execSQL("UPDATE call_recordings SET boot_id = ? WHERE status = 'recording'", arrayOf(it)) }
+        check(DatabaseUtils.queryNumEntries(db, "call_recordings") == DatabaseUtils.queryNumEntries(db, "call_recordings_v1"))
         db.execSQL("DROP TABLE call_recordings_v1")
     }
 
@@ -77,9 +85,12 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
     fun findRecording(recordingId: String): CallRecordingRecord? =
         query("recording_id = ?", arrayOf(recordingId)).firstOrNull()
 
-    /** The live row a hook built before recording ids created for [callId], when exactly one exists. */
-    fun findLegacy(callId: String): CallRecordingRecord? =
-        query("call_id = ? AND recording_id IS NULL AND status = 'recording'", arrayOf(callId)).singleOrNull()
+    fun findByPath(path: String): CallRecordingRecord? = query("recording_path = ?", arrayOf(path)).firstOrNull()
+
+    /** The live row a hook built before recording ids created for [callId] in [targetPackage], when exactly one exists. */
+    fun findLegacy(callId: String, targetPackage: String?): CallRecordingRecord? = targetPackage?.let {
+        query("call_id = ? AND target_package = ? AND recording_id IS NULL AND status = 'recording'", arrayOf(callId, it)).singleOrNull()
+    }
 
     /** Records when the file of a recording still in `recording` state is final. True when stored. */
     fun markWriterDone(recordingId: String, doneAt: Long): Boolean =
@@ -186,7 +197,7 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         @Volatile private var instance: CallRecordingStore? = null
 
         @JvmStatic fun get(context: Context): CallRecordingStore = instance ?: synchronized(this) {
-            instance ?: CallRecordingStore(context).also { instance = it }
+            instance ?: CallRecordingStore(context) { CallRecordingFinalizer.currentBootId() }.also { instance = it }
         }
     }
 }

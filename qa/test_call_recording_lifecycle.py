@@ -13,9 +13,6 @@ STUBS = {
     'androidx/annotation/NonNull.java': 'package androidx.annotation; public @interface NonNull {}',
     'androidx/annotation/VisibleForTesting.java': 'package androidx.annotation; public @interface VisibleForTesting {}',
     'android/os/RemoteException.java': 'package android.os; public class RemoteException extends Exception {}',
-    'android/os/IBinder.java': '''package android.os; public interface IBinder {interface DeathRecipient {void binderDied();}
-      void linkToDeath(DeathRecipient r,int flags) throws RemoteException;}''',
-    'android/os/Binder.java': 'package android.os; public class Binder implements IBinder {public DeathRecipient recipient; public void linkToDeath(DeathRecipient r,int flags){recipient=r;}}',
     'android/net/Uri.java': 'package android.net; public class Uri {public static Uri parse(String value){return new Uri();}}',
     'android/os/Build.java': '''package android.os; public final class Build {
       public static class VERSION {public static int SDK_INT=34;}
@@ -27,8 +24,6 @@ STUBS = {
       public void putLong(String k,long v){values.put(k,v);} public void putBoolean(String k,boolean v){values.put(k,v);}
       @SuppressWarnings("unchecked") public <T>T getParcelable(String k){return (T)values.get(k);}
       public <T>T getParcelable(String k,Class<T> type){return type.cast(values.get(k));}
-      public void putBinder(String k,IBinder v){values.put(k,v);} public IBinder getBinder(String k){return (IBinder)values.get(k);}
-      public boolean getBoolean(String k){return Boolean.TRUE.equals(values.get(k));} public int getInt(String k){Object v=values.get(k);return v==null?0:(Integer)v;}
     }''',
     'android/os/ParcelFileDescriptor.java': '''package android.os; import java.io.*;
     public class ParcelFileDescriptor {public int closes; public final FileDescriptor descriptor=new FileDescriptor();
@@ -44,16 +39,11 @@ STUBS = {
     public class Context {public final ContentResolver resolver=new ContentResolver();
       public ContentResolver getContentResolver(){return resolver;} public Context getApplicationContext(){return this;}
       public String getPackageName(){return "com.whatsapp";}
-      public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public final List<Bundle> creations=new ArrayList<>(),finishes=new ArrayList<>(),watches=new ArrayList<>(),deletions=new ArrayList<>(); public int deletes,creates,recovers; public boolean fail,legacyProvider,closeFailure; public Binder provider=new Binder();
+      public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public int deletes,creates; public boolean fail;
         public ContentProviderClient acquireUnstableContentProviderClient(Uri uri){return new ContentProviderClient(this);}
         public Bundle call(Uri uri,String method,String argument,Bundle request){
-          if(method.equals("recover_call_recordings")){recovers++;Bundle r=new Bundle();r.putBoolean("success",true);return r;}
-          if(method.equals("finish_call_recording")){finishes.add(request);Bundle r=new Bundle();r.putBoolean("success",true);return r;}
-          if(method.equals("watch_call_recording")){watches.add(request);provider=new Binder();Bundle r=new Bundle();r.putBoolean("success",true);r.putBinder("provider",provider);return r;}
-          if(method.equals("delete_call_recording"))deletions.add(request);
-          if(method.equals("create_call_recording")){creates++;creations.add(request);if(fail)return null;
-            Bundle result=new Bundle(); ParcelFileDescriptor fd=closeFailure?new ParcelFileDescriptor(){public void close(){closes++;throw new IllegalStateException("private close detail");}}:new ParcelFileDescriptor();files.add(fd);
-            if(!legacyProvider){result.putString("recording_id","rec-"+creates);result.putBinder("provider",provider);}
+          if(method.equals("create_call_recording")){creates++;if(fail)return null;
+            Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);
             result.values.put("descriptor",fd);result.putString("path","private/"+request.getString("name"));return result;}
           if(method.equals("delete_call_recording")){deletes++;return new Bundle();}
           throw new AssertionError("Unexpected IPC operation: "+method);

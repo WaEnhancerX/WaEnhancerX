@@ -17,7 +17,8 @@ import java.util.List;
  * <p>MPEG-4: box sizes must nest exactly, and an audio track ({@code hdlr} type {@code soun})
  * needs at least one sample, a sample table whose sizes fit inside {@code mdat} and chunk
  * offsets inside {@code mdat}. The parser descends only the fixed path
- * {@code moov/trak/mdia/minf/stbl}, so nesting depth is bounded.
+ * {@code moov/trak/mdia/minf/stbl}, so nesting depth is bounded. Sizes that overflow, and more
+ * boxes per level or {@code mdat} boxes than any recording has, are INVALID.
  *
  * <p>Ogg Opus: pages must carry valid CRCs and a single stream in sequence, the first two
  * packets must be OpusHead and OpusTags, and one complete non-empty packet must follow.
@@ -33,7 +34,7 @@ public final class RecordingMedia {
     private static final int MOOV = 0x6D6F6F76, TRAK = 0x7472616B, MDIA = 0x6D646961, MINF = 0x6D696E66,
             STBL = 0x7374626C, HDLR = 0x68646C72, STSZ = 0x7374737A, STCO = 0x7374636F, CO64 = 0x636F3634,
             MDAT = 0x6D646174, SOUN = 0x736F756E;
-    private static final int OGG_HEADER_BYTES = 27;
+    private static final int OGG_HEADER_BYTES = 27, MAX_BOXES = 1024, MAX_MDAT = 16;
     private static final int[] CRC = new int[256];
 
     static {
@@ -68,7 +69,7 @@ public final class RecordingMedia {
 
     /**
      * The boxes that exactly fill {@code [start, end)}, or null when a box is truncated or
-     * overflows its parent.
+     * overflows its parent, or there are more than {@link #MAX_BOXES}.
      */
     private static List<Box> children(RandomAccessFile in, long start, long end) throws IOException {
         List<Box> boxes = new ArrayList<>();
@@ -86,7 +87,7 @@ public final class RecordingMedia {
             } else if (size == 0) {
                 size = end - position;
             }
-            if (size < header || size > end - position) return null;
+            if (size < header || size > end - position || boxes.size() == MAX_BOXES) return null;
             boxes.add(new Box(type, position + header, position + size));
             position += size;
         }
@@ -112,8 +113,9 @@ public final class RecordingMedia {
             Box moov = null;
             for (Box box : top) {
                 if (box.type == MDAT) {
+                    if (mdat.size() == MAX_MDAT) return Verdict.INVALID;
                     mdat.add(new long[]{box.body, box.end});
-                    mdatBytes += box.end - box.body;
+                    mdatBytes = Math.addExact(mdatBytes, box.end - box.body);
                 } else if (box.type == MOOV) {
                     if (moov != null) return Verdict.INVALID;
                     moov = box;
@@ -134,11 +136,13 @@ public final class RecordingMedia {
                 if (track.handler == SOUN && track.samples > 0 && track.sampleBytes > 0
                         && track.chunks > 0 && track.chunksInMdat) {
                     audio = true;
-                    audioBytes += track.sampleBytes;
+                    audioBytes = Math.addExact(audioBytes, track.sampleBytes);
                 }
             }
             if (audio) return audioBytes <= mdatBytes ? Verdict.PLAYABLE : Verdict.INVALID;
             return tracks > 0 && indexed == 0 && mdatBytes == 0 ? Verdict.NO_AUDIO : Verdict.INVALID;
+        } catch (ArithmeticException overflow) {
+            return Verdict.INVALID;
         }
     }
 
@@ -146,6 +150,7 @@ public final class RecordingMedia {
     private static Track readTrack(RandomAccessFile in, Box trak, List<long[]> mdat) throws IOException {
         Track track = new Track();
         Box mdia = only(in, trak, MDIA);
+        if (mdia == BROKEN) return null;
         if (mdia == null) return track;
         List<Box> inside = children(in, mdia.body, mdia.end);
         if (inside == null) return null;
@@ -160,6 +165,7 @@ public final class RecordingMedia {
             }
         }
         Box stbl = minf == null ? null : only(in, minf, STBL);
+        if (stbl == BROKEN) return null;
         if (stbl == null) return track;
         List<Box> table = children(in, stbl.body, stbl.end);
         if (table == null) return null;
@@ -171,7 +177,7 @@ public final class RecordingMedia {
                 long size = in.readInt() & 0xFFFFFFFFL;
                 track.samples = in.readInt() & 0xFFFFFFFFL;
                 if (body != 12 + (size == 0 ? 4 * track.samples : 0)) return null;
-                track.sampleBytes = size != 0 ? size * track.samples : sum(in, box.body + 12, track.samples);
+                track.sampleBytes = size != 0 ? Math.multiplyExact(size, track.samples) : sum(in, box.body + 12, track.samples);
             } else if (box.type == STCO || box.type == CO64) {
                 int width = box.type == STCO ? 4 : 8;
                 if (track.chunks >= 0 || body < 8) return null;
@@ -184,10 +190,13 @@ public final class RecordingMedia {
         return track;
     }
 
-    /** The single child of {@code parent} with {@code type}, or null when absent or incoherent. */
+    /** Marks a parent whose body is incoherent, as opposed to a child that is absent. */
+    private static final Box BROKEN = new Box(0, 0, 0);
+
+    /** The first child of {@code parent} with {@code type}; null when absent, BROKEN when incoherent. */
     private static Box only(RandomAccessFile in, Box parent, int type) throws IOException {
         List<Box> boxes = children(in, parent.body, parent.end);
-        if (boxes == null) return null;
+        if (boxes == null) return BROKEN;
         for (Box box : boxes) if (box.type == type) return box;
         return null;
     }
@@ -195,7 +204,7 @@ public final class RecordingMedia {
     private static long sum(RandomAccessFile in, long position, long count) throws IOException {
         long total = 0;
         DataReader reader = new DataReader(in, position);
-        for (long i = 0; i < count; i++) total += reader.next(4);
+        for (long i = 0; i < count; i++) total = Math.addExact(total, reader.next(4));
         return total;
     }
 

@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import com.waenhancer.calls.CallRecordingFinalizer
 import com.waenhancer.calls.CallRecordingStore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -128,7 +129,8 @@ data class RecordedCallItem(
     val contactJid: String?,
     val direction: String,
     val targetPackage: String,
-    val recovered: Boolean = false
+    val recovered: Boolean = false,
+    val recordingId: String? = null
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,9 +251,10 @@ fun CallsHubScreen() {
     fun deleteRecordings(selected: List<RecordedCallItem>) {
         val selectedPaths = selected.mapTo(mutableSetOf()) { it.file.absolutePath }
         if (currentlyPlayingPath?.let { it in selectedPaths } == true) stopAudio()
-        val store = CallRecordingStore.get(context)
+        // The finalizer deletes under its lock, by recording, and stops watching a deleted writer.
+        val finalizer = CallRecordingFinalizer.get(context)
         val removed = selected.filter { item ->
-            runCatching { item.file.delete() }.getOrDefault(false).also { if (it) store.deleteByPath(item.file.absolutePath) }
+            runCatching { finalizer.deleteRecording(item.file, item.recordingId).fileDeleted }.getOrDefault(false)
         }
         recordingsList.removeAll(removed.toSet())
         clearRecordingSelection()
@@ -310,7 +313,7 @@ fun CallsHubScreen() {
                     contactJid = record?.contactJid,
                     direction = record?.direction ?: "unknown",
                     targetPackage = record?.targetPackage ?: "unknown",
-                    recovered = record?.recovered ?: false
+                    recovered = record?.showsRecovered ?: false, recordingId = record?.recordingId
                 )
             )
         }

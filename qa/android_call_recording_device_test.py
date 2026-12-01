@@ -128,11 +128,14 @@ public final class ProbeActivity extends Activity {
       throw new AssertionError(name+": "+failure.getMessage(),failure);
     }
   }
+  // Writer tokens stay alive until the probe exits, so the provider never sees these writers die.
+  private final java.util.List<android.os.Binder> writers=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
   private Bundle create(String name, String id) {
     Bundle extras=new Bundle(); extras.putString("name",name);
     if(id!=null){extras.putString("call_id",id);extras.putString("contact_name","Synthetic fixture")
       ;extras.putString("direction","unknown");extras.putString("target_package",getPackageName());
-      extras.putLong("started_at",1730000000000L);}
+      extras.putLong("started_at",1730000000000L);
+      android.os.Binder writer=new android.os.Binder();writers.add(writer);extras.putBinder("writer",writer);}
     return getContentResolver().call(endpoint,"create_call_recording",null,extras);
   }
   @SuppressWarnings("deprecation") private ParcelFileDescriptor descriptor(Bundle result) {

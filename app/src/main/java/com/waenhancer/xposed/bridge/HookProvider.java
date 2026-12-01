@@ -151,6 +151,7 @@ public class HookProvider extends ContentProvider {
                 }
                 if (output == null) return null;
                 ParcelFileDescriptor descriptor = null;
+                CallRecordingRecord row = null;
                 try {
                     // Only open the file exclusively created above; never truncate it.
                     descriptor = ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_WRITE);
@@ -161,7 +162,7 @@ public class HookProvider extends ContentProvider {
                     if (callId != null && !callId.isEmpty()) {
                         // The hook keeps its writer token until it has stopped; its death means the
                         // hooked process died mid-call. A finish must name the recording id.
-                        CallRecordingRecord row = CallRecordingFinalizer.get(context).begin(new CallRecordingRecord(
+                        row = CallRecordingFinalizer.get(context).begin(new CallRecordingRecord(
                                 callId,
                                 extras.getString("contact_jid"),
                                 extras.getString("contact_name", "Unknown contact"),
@@ -177,10 +178,11 @@ public class HookProvider extends ContentProvider {
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
-                    // Do not leave an orphaned empty file if opening or indexing fails.
+                    // Leave no file, row or writer watch behind; the next create for this call must work.
                     if (descriptor != null) {
                         try { descriptor.close(); } catch (IOException closeFailure) { /* best effort */ }
                     }
+                    if (row != null) CallRecordingFinalizer.get(context).abandon(row);
                     output.delete();
                     return null;
                 }
@@ -195,7 +197,8 @@ public class HookProvider extends ContentProvider {
                         ? extras.getBoolean("stopped") && extras.getBoolean("released") && extras.getBoolean("closed")
                         : extras.getBoolean("successful", false);
                 return recordingResult(CallRecordingFinalizer.get(context).finishCall(callId,
-                        extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed));
+                        extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed,
+                        callerTarget(context, callerUid)));
             }
 
             if ("watch_call_recording".equals(method)) {

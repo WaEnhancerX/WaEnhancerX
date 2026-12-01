@@ -14,15 +14,17 @@ import java.util.concurrent.TimeUnit
  * Finishes call recording rows. A row stays `recording` until it holds proof that its writer is
  * gone: a finish after a stop, release and close that all worked ([finishCall]), a token death
  * [SETTLE_AFTER_DEATH_MS] ago ([writerDied]), or another boot. Proof that fails to store is held
- * in memory and stored by the next call. `completed` needs a playable file ([RecordingMedia]);
- * only a file proven to hold no audio is deleted. Every change names the exact row it read.
+ * in memory and stored by the next call. A sweep that waits on a stored deadline asks [wake] to
+ * run [finishDeadWriter] then. `completed` needs a playable file ([RecordingMedia]); only a file
+ * proven to hold no audio is deleted. Every change names the exact row it read.
  */
 class CallRecordingFinalizer(
     private val store: CallRecordingStore,
     private val writers: CallRecordingWriters,
     private val clock: () -> Long = System::currentTimeMillis,
     private val uptime: () -> Long = SystemClock::elapsedRealtime,
-    private val bootId: () -> String? = { currentBootId() }
+    private val bootId: () -> String? = { currentBootId() },
+    private val wake: (recordingId: String, delayMs: Long) -> Unit
 ) {
     enum class Outcome {
         COMPLETED, // The file holds audio; the row is now `completed`.
@@ -42,29 +44,42 @@ class CallRecordingFinalizer(
     /** What deleting a recording did on disk and in the index. */
     class Deletion(val fileDeleted: Boolean, val rowChanged: Boolean)
 
-    /** Adds a row and watches [writer]. No writer: a hook built before recording ids; the row gets no id. Null when already recording. */
+    /**
+     * Adds a row and watches [writer]. No writer: a hook built before recording ids; the row gets no
+     * id. Null when already recording. A failed watch undoes the row and the file, then throws.
+     */
     fun begin(record: CallRecordingRecord, writer: IBinder?): CallRecordingRecord? = synchronized(LOCK) {
         storeHeldProofs()
         val row = record.copy(recordingId = writer?.let { UUID.randomUUID().toString() }, bootId = bootId())
         if (!store.begin(row)) return@synchronized null
-        row.recordingId?.let { writers.register(it, writer!!) }
+        try {
+            row.recordingId?.let { writers.register(it, writer!!) }
+        } catch (failure: RuntimeException) {
+            abandon(row)
+            throw failure
+        }
         row
     }
 
-    /** The hook's finish. [recordingId] is null only from hooks built before recording ids; only [closed] is proof. */
-    fun finishCall(callId: String, recordingId: String?, endedAt: Long, closed: Boolean): Result = synchronized(LOCK) {
+    /** Undoes [begin] when the reply fails: removes the row, then stops watching its writer and deletes its file. */
+    fun abandon(row: CallRecordingRecord): Unit = synchronized(LOCK) {
+        // A row that could not be removed keeps its watch; the writer's death finishes it as missing.
+        if (runCatching { store.delete(row) }.getOrDefault(false)) row.recordingId?.let(writers::forget)
+        File(row.recordingPath).delete()
+    }
+
+    /** The hook's finish. [recordingId] is null only from hooks built before recording ids, which match in [targetPackage]; only [closed] is proof. */
+    @JvmOverloads
+    fun finishCall(callId: String, recordingId: String?, endedAt: Long, closed: Boolean, targetPackage: String? = null): Result = synchronized(LOCK) {
         storeHeldProofs()
-        val row = if (recordingId != null) store.findRecording(recordingId) else store.findLegacy(callId)
-        if (row == null || row.status != STATUS_RECORDING || row.callId != callId) {
-            recordingId?.let(writers::forget)
-            return@synchronized notRecording(callId)
-        }
+        val row = if (recordingId != null) store.findRecording(recordingId) else store.findLegacy(callId, targetPackage)
+        if (row == null || row.status != STATUS_RECORDING || row.callId != callId) return@synchronized notRecording(callId)
         if (!closed) return@synchronized Result(callId, Outcome.WRITER_ALIVE, row.recordingPath, emptyList(), false)
         guarded(row) {
             // Stored first: if the steps below fail, the next sweep can finish the row at once.
             if (recordingId != null && !storeProof(recordingId, uptime())) return@guarded error(row)
-            recordingId?.let(writers::forget)
-            finalize(row, endedAt, recovered = false)
+            // The writer stays watched until its row really changed.
+            finalize(row, endedAt, recovered = false).also { if (it.rowChanged) recordingId?.let(writers::forget) }
         }
     }
 
@@ -112,17 +127,19 @@ class CallRecordingFinalizer(
      * could not be deleted.
      */
     fun deleteRecording(file: File, recordingId: String?): Deletion = synchronized(LOCK) {
-        val row = recordingId?.let { id -> runCatching { store.findRecording(id) }.getOrNull() }
-        if (recordingId != null && row?.recordingPath != file.absolutePath) return@synchronized Deletion(false, false)
+        val path = file.absolutePath
+        val row = runCatching { if (recordingId != null) store.findRecording(recordingId) else store.findByPath(path) }.getOrNull()
+        if (recordingId != null && row?.recordingPath != path) return@synchronized Deletion(false, false)
         val existed = file.exists()
         if (existed && !file.delete()) return@synchronized Deletion(fileDeleted = false, rowChanged = false)
-        recordingId?.let(writers::forget)
         val rowChanged = try {
-            if (row != null) store.delete(row) else store.deleteByPath(file.absolutePath)
+            if (row != null) store.delete(row) else store.deleteByPath(path)
         } catch (failure: Exception) {
             Log.w(TAG, "Could not remove a call recording row: " + failure.javaClass.simpleName)
             false
         }
+        // A row that stays keeps its watch; the writer's death finishes it as missing.
+        if (rowChanged) row?.recordingId?.let(writers::forget)
         Deletion(existed, rowChanged)
     }
 
@@ -147,8 +164,13 @@ class CallRecordingFinalizer(
     }
 
     private fun recover(row: CallRecordingRecord, boot: String?, now: Long): Result = guarded(row) {
-        if (!writerGone(row, boot, now)) Result(row.callId, Outcome.WRITER_ALIVE, row.recordingPath, emptyList(), false)
-        else finalize(row, null, recovered = true).also { if (it.rowChanged) row.recordingId?.let(writers::forget) }
+        if (writerGone(row, boot, now)) {
+            finalize(row, null, recovered = true).also { if (it.rowChanged) row.recordingId?.let(writers::forget) }
+        } else {
+            // A stored deadline outlives a provider restart; nothing else would look at the row again.
+            if (row.writerDoneAt != null && row.recordingId != null) wake(row.recordingId, row.writerDoneAt - now)
+            Result(row.callId, Outcome.WRITER_ALIVE, row.recordingPath, emptyList(), false)
+        }
     }
 
     private fun writerGone(row: CallRecordingRecord, boot: String?, now: Long): Boolean =
@@ -159,7 +181,7 @@ class CallRecordingFinalizer(
     private fun completeLateFile(row: CallRecordingRecord): Result? {
         val file = File(row.recordingPath)
         if (!file.isFile || runCatching { RecordingMedia.check(file) }.getOrNull() != RecordingMedia.Verdict.PLAYABLE) return null
-        if (!store.setStatus(row, STATUS_COMPLETED, row.endedAt ?: file.lastModified(), recovered = true)) return error(row)
+        if (!store.setStatus(row, STATUS_COMPLETED, row.endedAt ?: file.lastModified(), row.recovered)) return error(row)
         return Result(row.callId, Outcome.COMPLETED, file.absolutePath, emptyList(), true)
     }
 
@@ -227,8 +249,11 @@ class CallRecordingFinalizer(
         }
 
         @JvmStatic
-        fun get(context: Context): CallRecordingFinalizer =
-            CallRecordingFinalizer(CallRecordingStore.get(context), writers(context))
+        fun get(context: Context): CallRecordingFinalizer = context.applicationContext.let { app ->
+            CallRecordingFinalizer(CallRecordingStore.get(app), writers(app), wake = { recordingId, delayMs ->
+                deathWork.schedule({ get(app).finishDeadWriter(recordingId) }, delayMs, TimeUnit.MILLISECONDS)
+            })
+        }
 
         /** The kernel's id for the current boot, or null when this process cannot read it. */
         @JvmStatic

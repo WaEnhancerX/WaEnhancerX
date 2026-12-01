@@ -46,9 +46,12 @@ public final class RecordingMediaChecks {
         long[] stco = new long[2 + offsets.length];
         stco[1] = offsets.length;
         System.arraycopy(offsets, 0, stco, 2, offsets.length);
-        byte[] hdlr = box("hdlr", ints(0, 0), handler.getBytes(StandardCharsets.US_ASCII), new byte[13]);
         byte[] stbl = box("stbl", box("stsd", new byte[8]), box("stsz", ints(stsz)), box("stco", ints(stco)));
-        return box("trak", box("tkhd", new byte[84]), box("mdia", box("mdhd", new byte[24]), hdlr, box("minf", stbl)));
+        return box("trak", box("tkhd", new byte[84]), box("mdia", box("mdhd", new byte[24]), hdlr(handler), box("minf", stbl)));
+    }
+
+    static byte[] hdlr(String handler) {
+        return box("hdlr", ints(0, 0), handler.getBytes(StandardCharsets.US_ASCII), new byte[13]);
     }
 
     /** The mdat payload starts here: after a 16-byte ftyp and the 8-byte mdat header. */
@@ -160,6 +163,18 @@ public final class RecordingMediaChecks {
             System.arraycopy("moov".getBytes(StandardCharsets.US_ASCII), 0, deep, 8 * i + 4, 4);
         }
         check(media("deep.m4a", deep) == INVALID, "deep nesting is parsed without recursion and kept");
+        // Two tracks of 0xFFFFFFFF * 0x7FFFFFFF bytes: their sum wrapped below the mdat size.
+        byte[] huge = box("trak", box("mdia", hdlr("soun"), box("minf", box("stbl",
+                box("stsz", ints(0, 0xFFFFFFFFL, 0x7FFFFFFFL)), box("stco", ints(0, 1, MDAT_START))))));
+        check(media("sum.m4a", mp4(new byte[100], huge, huge)) == INVALID, "sample bytes that overflow are incoherent");
+        check(media("badtrak.m4a", mp4(new byte[0], box("trak", ints(5, 0)))) == INVALID, "an incoherent trak is not proof of no audio");
+        check(media("badminf.m4a", mp4(new byte[0], box("trak", box("mdia", hdlr("soun"), box("minf", ints(5, 0)))))) == INVALID,
+                "an incoherent minf is not proof of no audio");
+        byte[] boxes = m4a(1), mdats = m4a(1);
+        for (int i = 0; i < 1100; i++) boxes = concat(boxes, box("free"));
+        for (int i = 0; i < 20; i++) mdats = concat(mdats, box("mdat"));
+        check(media("boxes.m4a", boxes) == INVALID, "more boxes than any recording has are not judged");
+        check(media("mdats.m4a", mdats) == INVALID, "more mdat boxes than any recording has are not judged");
     }
 
     private static void oggChecks() throws Exception {
