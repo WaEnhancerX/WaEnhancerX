@@ -17,6 +17,12 @@
   these remembered messages, including ones from before you turned them on.
 - Privacy switches like Ghost Mode and Freeze Last Seen now apply right away,
   without restarting WhatsApp.
+- Backup app settings: export one WhatsApp's settings (appearance, chats,
+  notifications, data usage and auto-download) to a file, then restore them into
+  another WhatsApp clone or a fresh reinstall instead of setting everything up by
+  hand. Privacy, account/registration and chat-backup settings are left out so a
+  restore never carries over your account or privacy. The screen lists exactly
+  what is and is not included.
 
 
 [Improvements]

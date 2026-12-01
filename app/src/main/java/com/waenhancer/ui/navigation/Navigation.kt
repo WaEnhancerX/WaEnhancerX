@@ -129,6 +129,7 @@ import com.waenhancer.ui.screens.settings.HookingModeHelpScreen
 import com.waenhancer.ui.screens.settings.UpdateSettingsScreen
 import com.waenhancer.ui.screens.settings.GetVersionScreen
 import com.waenhancer.ui.screens.settings.InstallFromStorageScreen
+import com.waenhancer.ui.screens.settings.TargetPrefsBackupScreen
 import com.waenhancer.ui.screens.settings.SupportedVersionsScreen
 import com.waenhancer.ui.screens.settings.BootloaderSpooferScreen
 import android.app.Activity
@@ -1326,6 +1327,7 @@ fun WaexAppNavigation(
         Screen.ReportedIssues -> ReportedIssuesScreen()
         Screen.ReportIssue -> ReportIssueScreen()
         Screen.ModuleSettings -> ModuleSettingsScreen()
+        Screen.TargetPrefsBackup -> TargetPrefsBackupScreen()
         Screen.HookingModeHelp -> HookingModeHelpScreen()
         Screen.UpdateSettings -> UpdateSettingsScreen()
         Screen.SupportedVersions -> SupportedVersionsScreen()

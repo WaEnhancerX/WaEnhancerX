@@ -14,6 +14,19 @@ public final class RootCommandRunner {
                 value -> new ProcessBuilder("su", "-c", value).redirectErrorStream(true).start());
     }
 
+    /**
+     * Runs in the global ("mount master") mount namespace instead of the caller's. The manager is a
+     * normal app, so Android's per-app data isolation masks other packages' /data/data/&lt;pkg&gt;
+     * directories inside its mount namespace; root invoked the ordinary way inherits that masked view
+     * and cannot see a target app's files. --mount-master escapes to init's namespace where every
+     * app's data is visible. Needed only to reach another package's storage.
+     */
+    public static String runInGlobalMountNamespace(String command, long timeoutMillis) {
+        return run(command, timeoutMillis,
+                value -> new ProcessBuilder("su", "--mount-master", "-c", value)
+                        .redirectErrorStream(true).start());
+    }
+
     private static final int MAX_CAPTURE_CHARS = 8192;
     private static final int READ_CHUNK = 1024;
 

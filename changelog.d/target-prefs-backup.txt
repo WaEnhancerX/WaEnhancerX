@@ -1,0 +1,10 @@
+[Added]
+- Backup app settings (Module settings): export one installed WhatsApp's portable
+  preferences to a backup file named after its package, then restore them into
+  another WhatsApp clone or a fresh reinstall, instead of setting everything up by
+  hand. Appearance, chats, notifications, data usage and auto-download all carry
+  over; privacy, account/registration and chat-backup settings are deliberately
+  left out so a restore never hijacks another install's account or privacy. The
+  target is force-stopped before a restore so it reloads the settings on next
+  launch. The screen lists exactly what is and is not included, and it is
+  searchable from the in-app search.
