@@ -382,6 +382,58 @@ public final class RecordingMediaChecks {
         }
     }
 
+    /**
+     * NO_AUDIO is a delete, so it needs a small file (at most 64 KiB) with, in MPEG-4, only
+     * ftyp, moov, free or skip and an empty mdat at top level. Padding is not read.
+     */
+    private static void emptyFileChecks() throws Exception {
+        int limit = 64 * 1024;
+        byte[] empty = m4a(0);
+        byte[] tag = "OpusTags".getBytes(StandardCharsets.US_ASCII);
+        check(media("free-1m.m4a", concat(empty, box("free", new byte[1 << 20]))) == INVALID, "a 1 MiB free box is not proof of an empty file");
+        check(media("wxyz-1m.m4a", concat(empty, box("wxyz", new byte[1 << 20]))) == INVALID, "a 1 MiB unknown box is not proof of an empty file");
+        check(media("wxyz.m4a", concat(empty, box("wxyz", new byte[100]))) == INVALID, "a small unknown top-level box is not proof of an empty file");
+        check(media("uuid.m4a", concat(empty, box("uuid", new byte[100]))) == INVALID, "a uuid box at top level is not proof of an empty file");
+        check(media("free.m4a", concat(empty, box("free", new byte[100]), box("skip", new byte[100]))) == NO_AUDIO, "small free and skip padding is still empty");
+        check(media("free-64k.m4a", concat(empty, box("free", new byte[limit - empty.length - 8]))) == NO_AUDIO, "an empty file of exactly 64 KiB holds no audio");
+        check(media("free-64k1.m4a", concat(empty, box("free", new byte[limit - empty.length - 7]))) == INVALID, "one byte past 64 KiB is kept");
+        byte[] header = box("ftyp", "M4A \0\0\0\0".getBytes(StandardCharsets.US_ASCII));
+        byte[] nested = concat(header, box("moov", box("mvhd", new byte[100]), trak("soun", new long[0]), box("mdat", new byte[1 << 20])));
+        check(media("inmoov-1m.m4a", nested) == INVALID, "1 MiB of mdat inside moov is not proof of an empty file");
+        check(media("inmoov.m4a", concat(header, box("moov", box("mvhd", new byte[100]), trak("soun", new long[0]), box("mdat", new byte[100])))) == INVALID,
+                "an mdat inside moov is not proof of an empty file");
+        check(media("bigtags.opus", concat(packetPage(2, 0, 0, OPUS_HEAD), packetPages(1, concat(tag, le(1), new byte[]{'x'}, le(1, 1 << 20), new byte[1 << 20])))) == INVALID,
+                "valid headers with a 1 MiB comment are not proof of an empty file");
+        byte[] exact = null, over = null;
+        for (int comment = limit - 400; comment < limit && (exact == null || over == null); comment++) {
+            byte[] file = concat(packetPage(2, 0, 0, OPUS_HEAD), packetPages(1, concat(tag, le(0, 1, comment), new byte[comment])));
+            if (file.length == limit) exact = file;
+            if (file.length == limit + 1) over = file;
+        }
+        check(exact != null && over != null, "fixture could not build 64 KiB Ogg files");
+        check(media("tags-64k.opus", exact) == NO_AUDIO, "valid headers in exactly 64 KiB hold no audio");
+        check(media("tags-64k1.opus", over) == INVALID, "valid headers one byte past 64 KiB are kept");
+    }
+
+    /** One packet over as many pages as it needs, sequence numbers from {@code sequence}. */
+    static byte[] packetPages(int sequence, byte[] packet) {
+        byte[] out = new byte[0];
+        int at = 0, flags = 0;
+        // A page holds 255 lacing values; a packet that goes on fills all 255 with 255.
+        while (packet.length - at > 254 * 255 + 254) {
+            int[] lacing = new int[255];
+            Arrays.fill(lacing, 255);
+            out = concat(out, page(flags, -1, sequence++, lacing, Arrays.copyOfRange(packet, at, at + 255 * 255)));
+            at += 255 * 255;
+            flags = 1;
+        }
+        byte[] rest = Arrays.copyOfRange(packet, at, packet.length);
+        int[] lacing = new int[rest.length / 255 + 1];
+        Arrays.fill(lacing, 255);
+        lacing[lacing.length - 1] = rest.length % 255;
+        return concat(out, page(flags, 0, sequence, lacing, rest));
+    }
+
     private static int[] concatInts(int[]... parts) {
         int length = 0;
         for (int[] part : parts) length += part.length;
@@ -412,6 +464,7 @@ public final class RecordingMediaChecks {
         try {
             mp4Checks();
             oggChecks();
+            emptyFileChecks();
             try {
                 RecordingMedia.check(new File(folder, "x.wav"));
                 check(false, "an unsupported extension was judged");
