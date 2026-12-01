@@ -3,6 +3,8 @@ import com.whatsapp.voipcalling.VoipActivityV2;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaRecorder;
+import android.os.Binder;
+import android.os.Bundle;
 import com.waenhancer.xposed.features.media.CallRecordingHook;
 import com.whatsapp.calling.infra.voipcalling.CallInfo;
 import com.whatsapp.calling.infra.voipcalling.CallLogInfo;
@@ -91,7 +93,7 @@ public class CallRecordingLifecycleChecks {
             hook=new CallRecordingHook(context,Fixture.class.getClassLoader(),preferences);
             Field field=CallRecordingHook.class.getDeclaredField("worker");field.setAccessible(true);
             ScheduledExecutorService old=(ScheduledExecutorService)field.get(hook);field.set(hook,scheduler);old.shutdownNow();
-            if(install) hook.hook();
+            if(install) { hook.hook();scheduler.drain(); }
         }
         boolean recording() throws Exception {
             Field field=CallRecordingHook.class.getDeclaredField("recording");field.setAccessible(true);
@@ -282,6 +284,145 @@ public class CallRecordingLifecycleChecks {
         }
     }
 
+    /** The provider gets a live-writer token, a failed stop() keeps the file, and recovery is requested once. */
+    private static void writerEvidence() throws Throwable {
+        try(Fixture f=new Fixture(false)) {
+            f.hook.hook();f.hook.hook();f.scheduler.drain();
+            check(f.context.resolver.recovers==1,"Installing the hook must ask the provider once to recover interrupted calls");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("A");Object first=f.context.resolver.creations.get(0).getBinder("writer");
+            check(first!=null,"The recording request carries no writer token");
+            f.state(CallState.ACTIVE,CallState.NONE,"A");f.scheduler.drain();
+            f.active("B");Object second=f.context.resolver.creations.get(1).getBinder("writer");
+            check(second!=null && second!=first,"Each recording needs its own writer token");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.stopFailure=true;
+            f.active("C");MediaRecorder active=MediaRecorder.instances.get(0);
+            f.state(CallState.ACTIVE,CallState.NONE,"C");f.scheduler.drain();
+            check(active.stops==1 && active.releases==1 && !f.recording(),"Failed stop was not released");
+            check(f.context.resolver.deletes==0,"A failed stop() deleted audio that was already recorded");
+            check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
+            check(f.context.resolver.finishes.size()==1 && Boolean.FALSE.equals(f.context.resolver.finishes.get(0).values.get("successful")),
+                    "A failed stop() was not handed to the provider with its stop result");
+            check("rec-1".equals(f.context.resolver.finishes.get(0).getString("recording_id")),
+                    "The finish request does not name the recording the provider created");
+            check(reported(f.context.resolver.finishes.get(0),false,true,true),"A failed stop() was reported as a proven close");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.releaseFailure=true;
+            f.active("D");f.state(CallState.ACTIVE,CallState.NONE,"D");f.scheduler.drain();
+            check(reported(f.context.resolver.finishes.get(0),true,false,true),"A failed release() was reported as a proven close");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.closeFailure=true;
+            f.active("E");f.state(CallState.ACTIVE,CallState.NONE,"E");f.scheduler.drain();
+            check(reported(f.context.resolver.finishes.get(0),true,true,false),"A failed descriptor close was reported as closed");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.legacyProvider=true;
+            f.active("F");f.state(CallState.ACTIVE,CallState.NONE,"F");f.scheduler.drain();
+            check(f.context.resolver.finishes.size()==1 && "F".equals(f.context.resolver.finishes.get(0).getString("call_id"))
+                    && f.context.resolver.finishes.get(0).getString("recording_id")==null,"A provider without recording ids never heard the call end");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("G");Object writer=f.context.resolver.creations.get(0).getBinder("writer");
+            f.context.resolver.restart();f.scheduler.drain();
+            f.context.resolver.restart();f.scheduler.drain();
+            List<Bundle> watches=f.context.resolver.watches;
+            check(watches.size()==2 && watches.stream().allMatch(w->ids(w).equals(Set.of("rec-1")) && w.getBundle("writers").getBinder("rec-1")==writer),
+                    "A restarted provider was not handed the same writer token and recording id");
+            f.state(CallState.ACTIVE,CallState.NONE,"G");f.scheduler.drain();
+            check(f.context.resolver.provider.recipient==null && field(f.hook,"provider")==null,"A settled recording left the provider linked");
+            f.context.resolver.restart();f.scheduler.drain();
+            check(watches.size()==2,"A finished recording was handed to a restarted provider");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.finishOutcome="WRITER_ALIVE";
+            f.active("I");Binder provider=f.context.resolver.provider;
+            // Android keeps a death link only while its proxy object lives, so the hook holds both.
+            check(field(f.hook,"provider")==provider && provider.recipient!=null && field(f.hook,"providerWatch")==provider.recipient,
+                    "The hook does not hold the provider binder and its death recipient");
+            f.state(CallState.ACTIVE,CallState.NONE,"I");f.scheduler.drain();
+            check(provider.recipient!=null && XposedBridge.logs.stream().anyMatch(l->l.contains("WRITER_ALIVE")),"A finish that changed nothing stopped the provider watch");
+            f.context.resolver.finishOutcome="DISCARDED";
+            f.active("J");f.state(CallState.ACTIVE,CallState.NONE,"J");f.scheduler.drain();
+            check(provider.links==1,"Each recording linked to the provider again");
+            check(XposedBridge.logs.stream().noneMatch(l->l.contains("DISCARDED")),"A finish that changed its row was logged as failed");
+            f.context.resolver.restart();f.scheduler.drain();
+            check(f.context.resolver.watches.size()==1 && ids(f.context.resolver.watches.get(0)).equals(Set.of("rec-1")),
+                    "Only the unsettled recording must be handed to a restarted provider");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.finishNulls=1;f.context.resolver.watchFailures=1;
+            f.active("K");f.context.resolver.restart();f.scheduler.drain();
+            check(f.context.resolver.watches.size()==2 && f.context.resolver.provider.recipient!=null,"A failed hand-over was not tried again");
+            f.state(CallState.ACTIVE,CallState.NONE,"K");f.scheduler.drain();
+            check(f.context.resolver.finishes.size()==2 && f.context.resolver.provider.recipient==null,
+                    "A finish lost with its provider was not sent again, or a settled recording kept the provider link");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.rejectedSources.addAll(List.of(1,4,7));
+            f.state(CallState.CALLING,CallState.ACTIVE,"H");f.sound();f.scheduler.drain();
+            check(f.context.resolver.deletions.size()==1 && "rec-1".equals(f.context.resolver.deletions.get(0).getString("recording_id"))
+                    && "H".equals(f.context.resolver.deletions.get(0).getString("call_id")),"An unstarted file was deleted without naming its recording and call");
+        }
+    }
+
+    /** Missed writers reach a later provider, link failures back off without new hand-overs, settled rows drop their tokens. */
+    private static void handOvers() throws Throwable {
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.finishOutcome="WRITER_ALIVE";
+            f.active("L");f.state(CallState.ACTIVE,CallState.NONE,"L");f.scheduler.drain();
+            f.context.resolver.watchFailures=1000;f.context.resolver.restart();f.scheduler.drain();
+            int failed=f.context.resolver.watches.size();
+            f.context.resolver.watchFailures=0;
+            f.active("M");
+            List<Bundle> watches=f.context.resolver.watches;
+            check(watches.size()>failed && ids(watches.get(watches.size()-1)).contains("rec-1"),
+                    "A later working provider was not handed the writer an earlier hand-over missed");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.finishOutcome="WRITER_ALIVE";
+            f.active("N");f.state(CallState.ACTIVE,CallState.NONE,"N");f.scheduler.drain();
+            f.context.resolver.restart();Binder next=f.context.resolver.provider;next.linkFailures=8;
+            long start=f.scheduler.time;f.scheduler.drain();
+            check(f.context.resolver.watches.size()==1 && next.links==9 && next.recipient!=null,
+                    "Provider link failures sent the writers again, or the link was not tried again");
+            check(f.scheduler.time-start>=TimeUnit.SECONDS.toNanos(60),"Provider link failures were tried again without backing off");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.finishOutcome="WRITER_ALIVE";
+            for(int i=0;i<100;i++) {
+                f.active("U"+i);f.state(CallState.ACTIVE,CallState.NONE,"U"+i);f.scheduler.drain();
+                // The provider's sweep settles every other row meanwhile.
+                if(i%2==0)f.context.resolver.settledRows.add("rec-"+(i+1));
+            }
+            Map<?,?> unsettled=(Map<?,?>)field(f.hook,"unsettled");
+            int before=f.context.resolver.watches.size(),held=unsettled.size();
+            int sent=f.context.resolver.watches.stream().mapToInt(w->ids(w).size()).sum();
+            // Each reconcile waits for as many new recordings as half the writers it sends: at most 2 per recording.
+            check(sent<=200 && held<100,"Unsettled writers were never reconciled, or each recording asked again: sent "+sent+", held "+held);
+            for(int i=1;i<=100;i++)f.context.resolver.settledRows.add("rec-"+i);
+            f.context.resolver.restart();f.scheduler.drain();
+            check(f.context.resolver.watches.size()==before+1 && ids(f.context.resolver.watches.get(before)).size()==held,
+                    "A restarted provider was not handed every unsettled writer in one call");
+            check(unsettled.isEmpty() && f.context.resolver.provider.recipient==null,"Tokens of rows the provider settled were kept");
+            f.context.resolver.restart();f.scheduler.drain();
+            check(f.context.resolver.watches.size()==before+1,"Dropped writers were handed over again");
+        }
+    }
+
+    private static Set<String> ids(Bundle watch) {return watch.getBundle("writers").keySet();}
+
+    private static boolean reported(Bundle finish,boolean stopped,boolean released,boolean closed) {
+        return Boolean.valueOf(stopped).equals(finish.values.get("stopped")) && Boolean.valueOf(released).equals(finish.values.get("released"))
+                && Boolean.valueOf(closed).equals(finish.values.get("closed"));
+    }
+
+    private static Object field(CallRecordingHook hook,String name) throws Exception {Field field=CallRecordingHook.class.getDeclaredField(name);field.setAccessible(true);return field.get(hook);}
+
     private static void boundedWork() throws Throwable {
         try(Fixture f=new Fixture()) {
             for(int i=0;i<10000;i++)f.state(CallState.CALLING,CallState.ACTIVE,"A");
@@ -333,7 +474,9 @@ public class CallRecordingLifecycleChecks {
             case "blocked-prepare":blockedPreparation();break;
             case "bounds":boundedWork();break;
             case "installation":installation();break;
-            case "all":installation();intermediate();terminal();transitions();failures();cancellation();blockedPreparation();boundedWork();break;
+            case "writer-evidence":writerEvidence();break;
+            case "hand-overs":handOvers();break;
+            case "all":installation();intermediate();terminal();transitions();failures();writerEvidence();handOvers();cancellation();blockedPreparation();boundedWork();break;
             default:throw new IllegalArgumentException(scenario);
         }
         System.out.println("PASS: "+checks+" complete-hook checks; scenario="+scenario);

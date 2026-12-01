@@ -203,13 +203,25 @@ public class HookProvider extends ContentProvider {
                         extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed, app));
             }
 
-            if ("watch_call_recording".equals(method)) {
-                // This process restarted; the hook hands over its writer token again.
-                String recordingId = extras == null ? null : extras.getString("recording_id");
-                IBinder writer = extras == null ? null : extras.getBinder("writer");
+            if ("watch_call_recordings".equals(method)) {
+                // This process restarted or missed writers; the hook hands over its writer tokens in one call.
+                Bundle writers = extras == null ? null : extras.getBundle("writers");
                 String app = targetPackageForCaller(context, callerUid);
-                Bundle result = writeResult(recordingId != null && writer != null && app != null
-                        && CallRecordingFinalizer.get(context).watch(recordingId, writer, app));
+                if (writers == null || app == null) return writeResult(false);
+                CallRecordingFinalizer finalizer = CallRecordingFinalizer.get(context);
+                ArrayList<String> watched = new ArrayList<>(), settled = new ArrayList<>();
+                for (String recordingId : writers.keySet()) {
+                    IBinder writer = writers.getBinder(recordingId);
+                    try {
+                        // Settled: the row no longer waits for a writer, or is not the caller's; the hook drops the token.
+                        if (writer != null) (finalizer.watch(recordingId, writer, app) ? watched : settled).add(recordingId);
+                    } catch (RuntimeException failure) {
+                        // Neither: the hook keeps the token and tries again later.
+                    }
+                }
+                Bundle result = writeResult(true);
+                result.putStringArrayList("watched", watched);
+                result.putStringArrayList("settled", settled);
                 result.putBinder("provider", PROCESS_TOKEN);
                 return result;
             }

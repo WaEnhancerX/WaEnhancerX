@@ -92,11 +92,14 @@ class CallRecordingFinalizer(
         storeProof(recordingId, uptime() + SETTLE_AFTER_DEATH_MS)
     }
 
-    /** A provider that restarted watches a writer again. True when the recording still waits for proof; [targetPackage] as in [finishCall]. */
+    /**
+     * A provider that restarted, or missed a writer, watches it again. True when the recording still waits for proof;
+     * false when it no longer does or is not the caller's ([targetPackage] as in [finishCall]). Throws when the index fails.
+     */
     @JvmOverloads
     fun watch(recordingId: String, writer: IBinder, targetPackage: String? = null): Boolean = synchronized(LOCK) {
         storeHeldProofs()
-        val row = runCatching { store.findRecording(recordingId) }.getOrNull()
+        val row = store.findRecording(recordingId)
         (row?.status == STATUS_RECORDING && row.writerDoneAt == null && owned(row, targetPackage, null))
             .also { if (it) writers.register(recordingId, writer) }
     }
