@@ -35,6 +35,7 @@ def main():
         "provider_never_truncates": "ParcelFileDescriptor.MODE_TRUNCATE" not in provider,
         "provider_closes_on_failure": "descriptor.close()" in provider,
         "provider_rejects_collisions": "if (output == null) return null;" in provider,
+        "provider_row_app_from_caller": "if (extras == null || app == null) return null;" in provider and 'extras.getString("target_package"' not in provider,
     }
     if not all(checks.values()):
         raise AssertionError("Production wiring failed: " + json.dumps(checks, sort_keys=True))

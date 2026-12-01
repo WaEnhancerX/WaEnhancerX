@@ -136,7 +136,9 @@ public class HookProvider extends ContentProvider {
             }
 
             if ("create_call_recording".equals(method)) {
-                if (extras == null) return null;
+                // The row's app comes from the Binder caller, never from the request.
+                String app = targetPackageForCaller(context, callerUid);
+                if (extras == null || app == null) return null;
                 String requestedName = extras.getString("name", "Call.m4a");
                 String safeName = RecordingOutputFiles.safeName(requestedName);
                 if (safeName == null) return null;
@@ -167,7 +169,7 @@ public class HookProvider extends ContentProvider {
                                 extras.getString("contact_jid"),
                                 extras.getString("contact_name", "Unknown contact"),
                                 extras.getString("direction", "unknown"),
-                                extras.getString("target_package", "unknown"),
+                                app,
                                 extras.getLong("started_at", System.currentTimeMillis()),
                                 null,
                                 output.getAbsolutePath(),
