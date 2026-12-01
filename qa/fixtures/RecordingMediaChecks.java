@@ -38,16 +38,42 @@ public final class RecordingMediaChecks {
         return concat(ints(8 + content.length), type.getBytes(StandardCharsets.US_ASCII), content);
     }
 
-    /** A track whose samples have {@code sizes} and whose chunks start at {@code offsets}. */
+    /** A track whose samples have {@code sizes} and whose chunks start at {@code offsets}, samples split evenly over the chunks. */
     static byte[] trak(String handler, long[] sizes, long... offsets) {
-        long[] stsz = new long[3 + sizes.length];
-        stsz[2] = sizes.length;
-        System.arraycopy(sizes, 0, stsz, 3, sizes.length);
-        long[] stco = new long[2 + offsets.length];
-        stco[1] = offsets.length;
-        System.arraycopy(offsets, 0, stco, 2, offsets.length);
-        byte[] stbl = box("stbl", box("stsd", new byte[8]), box("stsz", ints(stsz)), box("stco", ints(stco)));
-        return box("trak", box("tkhd", new byte[84]), box("mdia", box("mdhd", new byte[24]), hdlr(handler), box("minf", stbl)));
+        byte[] stsc = offsets.length == 0 ? stsc() : stsc(1, sizes.length / offsets.length, 1);
+        return track(handler, stsd(), stsz(sizes), stsc, stco(offsets));
+    }
+
+    /** A track with {@code handler} whose sample table holds exactly {@code tables}. */
+    static byte[] track(String handler, byte[]... tables) {
+        return box("trak", box("tkhd", new byte[84]), box("mdia", box("mdhd", new byte[24]), hdlr(handler), box("minf", box("stbl", tables))));
+    }
+
+    /** One sample description: an empty AAC entry. */
+    static byte[] stsd() {
+        return box("stsd", ints(0, 1), box("mp4a", new byte[28]));
+    }
+
+    /** Sample-to-chunk runs, three values each: first chunk, samples per chunk, description index. */
+    static byte[] stsc(long... runs) {
+        long[] values = new long[2 + runs.length];
+        values[1] = runs.length / 3;
+        System.arraycopy(runs, 0, values, 2, runs.length);
+        return box("stsc", ints(values));
+    }
+
+    static byte[] stsz(long[] sizes) {
+        long[] values = new long[3 + sizes.length];
+        values[2] = sizes.length;
+        System.arraycopy(sizes, 0, values, 3, sizes.length);
+        return box("stsz", ints(values));
+    }
+
+    static byte[] stco(long... offsets) {
+        long[] values = new long[2 + offsets.length];
+        values[1] = offsets.length;
+        System.arraycopy(offsets, 0, values, 2, offsets.length);
+        return box("stco", ints(values));
     }
 
     static byte[] hdlr(String handler) {
@@ -112,8 +138,26 @@ public final class RecordingMediaChecks {
 
     /** OpusHead and OpusTags, then {@code audioPages} pages of one 40-byte packet each. */
     static byte[] opus(int audioPages) {
-        byte[] out = concat(packetPage(2, 0, 0, OPUS_HEAD), packetPage(0, 0, 1, OPUS_TAGS));
+        return opus(OPUS_HEAD, OPUS_TAGS, audioPages);
+    }
+
+    static byte[] opus(byte[] head, byte[] tags, int audioPages) {
+        byte[] out = concat(packetPage(2, 0, 0, head), packetPage(0, 0, 1, tags));
         for (int i = 1; i <= audioPages; i++) out = concat(out, packetPage(0, 960L * i, 1 + i, new byte[40]));
+        return out;
+    }
+
+    /** An OpusHead with {@code fields} after the magic: version, channels, pre-skip, rate, gain, family, table. */
+    static byte[] opusHead(int... fields) {
+        byte[] out = new byte[fields.length];
+        for (int i = 0; i < fields.length; i++) out[i] = (byte) fields[i];
+        return concat("OpusHead".getBytes(StandardCharsets.US_ASCII), out);
+    }
+
+    /** Little-endian 32-bit values, as OpusTags stores lengths. */
+    static byte[] le(long... values) {
+        byte[] out = new byte[4 * values.length];
+        for (int i = 0; i < values.length; i++) for (int b = 0; b < 4; b++) out[4 * i + b] = (byte) (values[i] >>> (8 * b));
         return out;
     }
 
@@ -163,9 +207,8 @@ public final class RecordingMediaChecks {
             System.arraycopy("moov".getBytes(StandardCharsets.US_ASCII), 0, deep, 8 * i + 4, 4);
         }
         check(media("deep.m4a", deep) == INVALID, "deep nesting is parsed without recursion and kept");
-        // Two tracks of 0xFFFFFFFF * 0x7FFFFFFF bytes: their sum wrapped below the mdat size.
-        byte[] huge = box("trak", box("mdia", hdlr("soun"), box("minf", box("stbl",
-                box("stsz", ints(0, 0xFFFFFFFFL, 0x7FFFFFFFL)), box("stco", ints(0, 1, MDAT_START))))));
+        // Two tracks of 0xFFFFFFFF * 0x7FFFFFFF bytes: their sum wrapped below the mdat size. Now over the work cap too.
+        byte[] huge = track("soun", stsd(), box("stsz", ints(0, 0xFFFFFFFFL, 0x7FFFFFFFL)), stsc(1, 0x7FFFFFFFL, 1), stco(MDAT_START));
         check(media("sum.m4a", mp4(new byte[100], huge, huge)) == INVALID, "sample bytes that overflow are incoherent");
         check(media("badtrak.m4a", mp4(new byte[0], box("trak", ints(5, 0)))) == INVALID, "an incoherent trak is not proof of no audio");
         check(media("badminf.m4a", mp4(new byte[0], box("trak", box("mdia", hdlr("soun"), box("minf", ints(5, 0)))))) == INVALID,
@@ -175,6 +218,81 @@ public final class RecordingMediaChecks {
         for (int i = 0; i < 20; i++) mdats = concat(mdats, box("mdat"));
         check(media("boxes.m4a", boxes) == INVALID, "more boxes than any recording has are not judged");
         check(media("mdats.m4a", mdats) == INVALID, "more mdat boxes than any recording has are not judged");
+        extentChecks();
+        tableChecks();
+    }
+
+    /** Review of #278, point 1: every sample's bytes, placed by stsc, stsz and the chunk offsets, lie inside one mdat. */
+    private static void extentChecks() throws Exception {
+        long[] two = {50, 50};
+        check(media("runs.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 1, 1), stco(MDAT_START, MDAT_START + 50)))) == PLAYABLE,
+                "two chunks of one sample each, back to back inside mdat, are playable");
+        check(media("past.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 1, 1), stco(MDAT_START + 60, MDAT_START)))) == INVALID,
+                "a sample whose chunk starts inside mdat but ends past it is incoherent, though the total fits");
+        check(media("spans.m4a", concat(box("ftyp", "M4A \0\0\0\0".getBytes(StandardCharsets.US_ASCII)), box("mdat", new byte[50]), box("mdat", new byte[50]),
+                box("moov", box("mvhd", new byte[100]), track("soun", stsd(), stsz(new long[]{60}), stsc(1, 1, 1), stco(MDAT_START))))) == INVALID,
+                "a sample that runs from one mdat into the next is incoherent");
+        check(media("leftover.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 1, 1), stco(MDAT_START)))) == INVALID,
+                "samples that no chunk holds are incoherent");
+        check(media("missing.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 2, 1), stco(MDAT_START, MDAT_START + 50)))) == INVALID,
+                "chunks that claim more samples than the table has are incoherent");
+        check(media("firstrun.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(2, 2, 1), stco(MDAT_START, MDAT_START)))) == INVALID,
+                "sample-to-chunk runs must start at chunk 1");
+        check(media("order.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 1, 1, 1, 1, 1), stco(MDAT_START, MDAT_START + 50)))) == INVALID,
+                "sample-to-chunk runs must go up");
+        check(media("pastchunk.m4a", mp4(new byte[100], track("soun", stsd(), stsz(two), stsc(1, 1, 1, 3, 1, 1), stco(MDAT_START, MDAT_START + 50)))) == INVALID,
+                "a run that starts after the last chunk is incoherent");
+        check(media("nodesc.m4a", mp4(new byte[100], track("soun", stsd(), stsz(new long[]{100}), stsc(1, 1, 2), stco(MDAT_START)))) == INVALID,
+                "a run that names a missing sample description is incoherent");
+        check(media("emptyrun.m4a", mp4(new byte[100], track("soun", stsd(), stsz(new long[]{100}), stsc(1, 0, 1, 2, 1, 1), stco(MDAT_START, MDAT_START)))) == INVALID,
+                "a run of empty chunks is incoherent");
+        check(media("shared.m4a", mp4(new byte[100], trak("soun", new long[]{100}, MDAT_START), trak("soun", new long[]{100}, MDAT_START))) == INVALID,
+                "two tracks that index more bytes than mdat holds are incoherent");
+        check(media("orphan.m4a", mp4(new byte[100], trak("soun", new long[]{100}, MDAT_START), track("soun", stsd(), stsz(new long[0]), stsc(), stco(MDAT_START)))) == INVALID,
+                "a chunk with no sample-to-chunk run is incoherent");
+        byte[] co64 = box("co64", ints(0, 1, 0, MDAT_START));
+        check(media("co64.m4a", mp4(new byte[100], track("soun", stsd(), stsz(new long[]{100}), stsc(1, 1, 1), co64))) == PLAYABLE,
+                "64-bit chunk offsets work");
+        // stz2 with 16-bit and 4-bit fields: sizes 60 and 40, then 9 and 6.
+        check(media("stz2.m4a", mp4(new byte[100], track("soun", stsd(), box("stz2", ints(0, 16, 2), new byte[]{0, 60, 0, 40}), stsc(1, 2, 1), stco(MDAT_START)))) == PLAYABLE,
+                "compact 16-bit sample sizes work");
+        check(media("stz2-4.m4a", mp4(new byte[15], track("soun", stsd(), box("stz2", ints(0, 4, 2), new byte[]{(byte) 0x96}), stsc(1, 2, 1), stco(MDAT_START)))) == PLAYABLE,
+                "compact 4-bit sample sizes work");
+        check(media("stz2-4-past.m4a", mp4(new byte[14], track("soun", stsd(), box("stz2", ints(0, 4, 2), new byte[]{(byte) 0x96}), stsc(1, 2, 1), stco(MDAT_START)))) == INVALID,
+                "4-bit sizes are read high nibble first");
+        check(media("stz2-bad.m4a", mp4(new byte[100], track("soun", stsd(), box("stz2", ints(0, 24, 1), new byte[]{0, 0, 100}), stsc(1, 1, 1), stco(MDAT_START)))) == INVALID,
+                "a compact field size other than 4, 8 or 16 is incoherent");
+        // One past the work cap: 1-byte samples in one chunk. Within the cap the same layout is playable.
+        int cap = 1 << 22;
+        check(media("cap.m4a", mp4(new byte[cap], track("soun", stsd(), box("stsz", ints(0, 1, cap)), stsc(1, cap, 1), stco(MDAT_START)))) == PLAYABLE,
+                "a table at the work cap is judged");
+        check(media("overcap.m4a", mp4(new byte[cap + 1], track("soun", stsd(), box("stsz", ints(0, 1, cap + 1)), stsc(1, cap + 1, 1), stco(MDAT_START)))) == INVALID,
+                "a table past the work cap is not judged");
+    }
+
+    /** Review of #278, point 2: a track without its full sample table is never proof of no audio. */
+    private static void tableChecks() throws Exception {
+        byte[] none = new byte[0];
+        byte[][] partial = {
+                box("trak", box("tkhd", new byte[84])),
+                box("trak", box("mdia", box("mdhd", new byte[24]), box("minf", box("stbl", stsd(), stsz(new long[0]), stsc(), stco())))),
+                box("trak", box("mdia", hdlr("soun"))),
+                box("trak", box("mdia", hdlr("soun"), box("minf"))),
+                track("soun", stsz(new long[0]), stsc(), stco()),
+                track("soun", stsd(), stsc(), stco()),
+                track("soun", stsd(), stsz(new long[0]), stco()),
+                track("soun", stsd(), stsz(new long[0]), stsc()),
+                track("soun", box("stsd", ints(0, 0)), stsz(new long[0]), stsc(), stco()),
+                track("soun", box("stsd", ints(0, 2), box("mp4a", new byte[28])), stsz(new long[0]), stsc(), stco()),
+                track("soun", stsd(), stsz(new long[0]), stsc(), stco(MDAT_START)),
+                track("soun", stsd(), stsz(new long[0]), stsc(), stco(), stco()),
+        };
+        for (int i = 0; i < partial.length; i++) {
+            check(media("partial" + i + ".m4a", mp4(none, partial[i])) == INVALID, "an incomplete or inconsistent track is not empty: case " + i);
+        }
+        check(media("zero-stz2.m4a", mp4(none, track("soun", stsd(), box("stz2", ints(0, 8, 0)), stsc(), stco()))) == NO_AUDIO,
+                "a complete track with a compact empty table holds no audio");
+        check(media("ftyp-only.m4a", box("ftyp", new byte[8])) == INVALID, "a header with no moov is not proof of no audio");
     }
 
     private static void oggChecks() throws Exception {
@@ -208,6 +326,72 @@ public final class RecordingMediaChecks {
         check(media("stray.opus", stray) == INVALID, "a continued packet with nothing open breaks the stream");
         check(media("vorbis.opus", packetPage(2, 0, 0, "\u0001vorbis-header-bytes".getBytes(StandardCharsets.US_ASCII))) == INVALID, "not Opus");
         check(media("zero.opus", new byte[0]) == NO_AUDIO, "zero bytes hold no audio");
+        opusHeaderChecks();
+    }
+
+    /** Review of #278, point 3: OpusHead and OpusTags follow RFC 7845, or the file is kept. */
+    private static void opusHeaderChecks() throws Exception {
+        int[] rate = {0, 0, 0x80, 0xBB, 0, 0, 0, 0};
+        check(media("stereo.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{0})), OPUS_TAGS, 1)) == PLAYABLE, "a stereo family 0 head is playable");
+        check(media("v16.opus", opus(opusHead(concatInts(new int[]{16, 1}, rate, new int[]{0})), OPUS_TAGS, 1)) == INVALID, "version 16 is an unknown major version");
+        check(media("v0.opus", opus(opusHead(concatInts(new int[]{0, 1}, rate, new int[]{0})), OPUS_TAGS, 1)) == INVALID, "version 0 is not Opus 1.x");
+        check(media("v2.opus", opus(opusHead(concatInts(new int[]{2, 1}, rate, new int[]{0, 7})), OPUS_TAGS, 1)) == PLAYABLE,
+                "a newer minor version may add bytes");
+        check(media("ch0.opus", opus(opusHead(concatInts(new int[]{1, 0}, rate, new int[]{0})), OPUS_TAGS, 1)) == INVALID, "zero channels");
+        check(media("ch3.opus", opus(opusHead(concatInts(new int[]{1, 3}, rate, new int[]{0})), OPUS_TAGS, 1)) == INVALID, "family 0 allows 1 or 2 channels");
+        check(media("long.opus", opus(opusHead(concatInts(new int[]{1, 1}, rate, new int[]{0, 0})), OPUS_TAGS, 1)) == INVALID,
+                "family 0 in version 1 has no table and no extra bytes");
+        check(media("short.opus", opus(opusHead(concatInts(new int[]{1, 1}, new int[]{0, 0, 0x80, 0xBB, 0, 0, 0}, new int[0])), OPUS_TAGS, 1)) == INVALID,
+                "a head too short for its fields");
+        check(media("fam1.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{1, 1, 1, 0, 1})), OPUS_TAGS, 1)) == PLAYABLE,
+                "family 1 with a valid table is playable");
+        check(media("fam255.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{255, 2, 0, 0, 255})), OPUS_TAGS, 1)) == PLAYABLE,
+                "family 255 with a silent channel is playable");
+        check(media("fam1-9.opus", opus(opusHead(concatInts(new int[]{1, 9}, rate, new int[]{1, 9, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8})), OPUS_TAGS, 1)) == INVALID,
+                "family 1 allows at most 8 channels");
+        check(media("streams0.opus", opus(opusHead(concatInts(new int[]{1, 1}, rate, new int[]{1, 0, 0, 255})), OPUS_TAGS, 1)) == INVALID, "zero streams");
+        check(media("coupled.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{1, 1, 2, 0, 1})), OPUS_TAGS, 1)) == INVALID,
+                "more coupled streams than streams");
+        check(media("index.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{1, 1, 1, 0, 2})), OPUS_TAGS, 1)) == INVALID,
+                "a mapping index past the decoded channels");
+        check(media("table.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{1, 1, 1, 0})), OPUS_TAGS, 1)) == INVALID,
+                "a mapping table cut short");
+        check(media("headnone.opus", opus(opusHead(concatInts(new int[]{0, 1}, rate, new int[]{0})), OPUS_TAGS, 0)) == INVALID,
+                "a bad head with no audio is kept, not empty");
+        // Version 2 may carry extra bytes, so only the page rule rejects this head.
+        byte[] longHead = concat(opusHead(concatInts(new int[]{2, 1}, rate, new int[]{0})), new byte[255 - 19]);
+        check(media("longhead.opus", opus(longHead, OPUS_TAGS, 1)) == PLAYABLE, "a 255-byte version 2 head on the first page is playable");
+        byte[] split = concat(page(2, 0, 0, new int[]{255}, longHead), packetPage(1, 0, 1, new byte[0]));
+        check(media("split.opus", concat(split, packetPage(0, 0, 2, OPUS_TAGS), packetPage(0, 960, 3, new byte[40]))) == INVALID,
+                "OpusHead must complete on the first page");
+        byte[] tag = "OpusTags".getBytes(StandardCharsets.US_ASCII);
+        check(media("tags.opus", opus(OPUS_HEAD, concat(tag, le(3), "abc".getBytes(StandardCharsets.US_ASCII), le(2, 1), new byte[]{'a'}, le(0), new byte[]{1, 2}), 1)) == PLAYABLE,
+                "a vendor, two comments and trailing data are playable");
+        byte[][] badTags = {
+                concat(tag, le(4), "abc".getBytes(StandardCharsets.US_ASCII), le(0)),
+                concat(tag, le(0xFFFFFFFFL)),
+                concat(tag, le(0, 1)),
+                concat(tag, le(0, 2, 0)),
+                concat(tag, le(0, 1, 5), new byte[4]),
+                concat(tag, le(0), new byte[3]),
+                concat("OpusTagz".getBytes(StandardCharsets.US_ASCII), le(0, 0)),
+        };
+        for (int i = 0; i < badTags.length; i++) {
+            check(media("badtags" + i + ".opus", opus(OPUS_HEAD, badTags[i], 1)) == INVALID, "malformed OpusTags with audio: case " + i);
+            check(media("badtags-none" + i + ".opus", opus(OPUS_HEAD, badTags[i], 0)) == INVALID, "malformed OpusTags without audio: case " + i);
+        }
+    }
+
+    private static int[] concatInts(int[]... parts) {
+        int length = 0;
+        for (int[] part : parts) length += part.length;
+        int[] out = new int[length];
+        int at = 0;
+        for (int[] part : parts) {
+            System.arraycopy(part, 0, out, at, part.length);
+            at += part.length;
+        }
+        return out;
     }
 
     private static byte[] hex(String text) {
