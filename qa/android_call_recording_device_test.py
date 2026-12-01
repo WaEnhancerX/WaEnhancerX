@@ -157,6 +157,7 @@ public final class ProbeActivity extends Activity {
   }
   private void finishRecording(String id,String recordingId){Bundle b=new Bundle();b.putString("call_id",id);
     b.putString("recording_id",recordingId);b.putLong("ended_at",1730000000999L);b.putBoolean("successful",true);
+    b.putBoolean("stopped",true);b.putBoolean("released",true);b.putBoolean("closed",true);
     Bundle r=getContentResolver().call(endpoint,"finish_call_recording",null,b);
     check(r!=null&&r.getBoolean("success"),"finish rejected");}
   private int providerPid(){
@@ -170,9 +171,10 @@ public final class ProbeActivity extends Activity {
     String[] names=new File("/proc/"+pid+"/fd").list();return names==null?-1:names.length;}
   private void runCases() throws Exception {
     final String first=token+"-first.m4a",firstId=token+"-a",secondId=token+"-b";
-    // The smallest MPEG-4 the provider accepts as audio: one indexed sample in moov, one mdat byte.
-    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,60,'m','o','o','v',0,0,0,52,'t','r','a','k',0,0,0,44,'m','d','i','a',
-      0,0,0,36,'m','i','n','f',0,0,0,28,'s','t','b','l',0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1};
+    // The smallest MPEG-4 the provider accepts as audio: one audio track, one indexed sample, its chunk in mdat.
+    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,100,'m','o','o','v',0,0,0,92,'t','r','a','k',0,0,0,84,'m','d','i','a',
+      0,0,0,20,'h','d','l','r',0,0,0,0,0,0,0,0,'s','o','u','n',0,0,0,56,'m','i','n','f',0,0,0,48,'s','t','b','l',
+      0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,20,'s','t','c','o',0,0,0,0,0,0,0,1,0,0,0,8};
     test("shell_rejection_has_no_file",()->check(!new File(directory,"shell-denied-"+token+".m4a").exists(),"shell created file"));
     test("create_write_finish",()->{
       Bundle result=create(first,firstId);write(result,original);

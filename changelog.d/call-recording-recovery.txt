@@ -3,6 +3,8 @@
   finished once its recorder is proven gone: the hooked process died, or the phone restarted.
 - A failed recorder stop no longer deletes the recorded file. Files without proven audio are
   marked failed and kept, and only files proven to hold no audio are removed.
+- Recording the same call again, or in both WhatsApp and WhatsApp Business, no longer replaces
+  the earlier recording's entry.
 
 [Improvements]
 - Recordings finished after an interruption show a "Recovered" label in the Recordings list.

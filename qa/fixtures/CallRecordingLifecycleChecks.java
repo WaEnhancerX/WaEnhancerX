@@ -3,6 +3,7 @@ import com.whatsapp.voipcalling.VoipActivityV2;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaRecorder;
+import android.os.Bundle;
 import com.waenhancer.xposed.features.media.CallRecordingHook;
 import com.whatsapp.calling.infra.voipcalling.CallInfo;
 import com.whatsapp.calling.infra.voipcalling.CallLogInfo;
@@ -243,33 +244,6 @@ public class CallRecordingLifecycleChecks {
         }
     }
 
-    /** The provider gets a live-writer token, a failed stop() keeps the file, and recovery is requested once. */
-    private static void writerEvidence() throws Throwable {
-        try(Fixture f=new Fixture(false)) {
-            f.hook.hook();f.hook.hook();f.scheduler.drain();
-            check(f.context.resolver.recovers==1,"Installing the hook must ask the provider once to recover interrupted calls");
-        }
-        try(Fixture f=new Fixture()) {
-            f.active("A");Object first=f.context.resolver.creations.get(0).getBinder("writer");
-            check(first!=null,"The recording request carries no writer token");
-            f.state(CallState.ACTIVE,CallState.NONE,"A");f.scheduler.drain();
-            f.active("B");Object second=f.context.resolver.creations.get(1).getBinder("writer");
-            check(second!=null && second!=first,"Each recording needs its own writer token");
-        }
-        try(Fixture f=new Fixture()) {
-            MediaRecorder.stopFailure=true;
-            f.active("C");MediaRecorder active=MediaRecorder.instances.get(0);
-            f.state(CallState.ACTIVE,CallState.NONE,"C");f.scheduler.drain();
-            check(active.stops==1 && active.releases==1 && !f.recording(),"Failed stop was not released");
-            check(f.context.resolver.deletes==0,"A failed stop() deleted audio that was already recorded");
-            check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
-            check(f.context.resolver.finishes.size()==1 && Boolean.FALSE.equals(f.context.resolver.finishes.get(0).values.get("successful")),
-                    "A failed stop() was not handed to the provider with its stop result");
-            check("rec-1".equals(f.context.resolver.finishes.get(0).getString("recording_id")),
-                    "The finish request does not name the recording the provider created");
-        }
-    }
-
     private static void cancellation() throws Throwable {
         try(Fixture f=new Fixture()) {
             f.state(CallState.CALLING,CallState.ACTIVE,"A");f.sound();Scheduler.Ticket stale=f.scheduler.tasks.peek();
@@ -307,6 +281,72 @@ public class CallRecordingLifecycleChecks {
             check(MediaRecorder.instances.size()==1 && MediaRecorder.instances.get(0).releases==1,"Cancelled prepare retried or leaked a source");
             check(!f.recording() && f.context.resolver.files.get(0).closes==1 && f.context.resolver.deletes==1,"Cancelled prepare output not cleaned up");
         }
+    }
+
+    /** The provider gets a live-writer token, a failed stop() keeps the file, and recovery is requested once. */
+    private static void writerEvidence() throws Throwable {
+        try(Fixture f=new Fixture(false)) {
+            f.hook.hook();f.hook.hook();f.scheduler.drain();
+            check(f.context.resolver.recovers==1,"Installing the hook must ask the provider once to recover interrupted calls");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("A");Object first=f.context.resolver.creations.get(0).getBinder("writer");
+            check(first!=null,"The recording request carries no writer token");
+            f.state(CallState.ACTIVE,CallState.NONE,"A");f.scheduler.drain();
+            f.active("B");Object second=f.context.resolver.creations.get(1).getBinder("writer");
+            check(second!=null && second!=first,"Each recording needs its own writer token");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.stopFailure=true;
+            f.active("C");MediaRecorder active=MediaRecorder.instances.get(0);
+            f.state(CallState.ACTIVE,CallState.NONE,"C");f.scheduler.drain();
+            check(active.stops==1 && active.releases==1 && !f.recording(),"Failed stop was not released");
+            check(f.context.resolver.deletes==0,"A failed stop() deleted audio that was already recorded");
+            check(f.context.resolver.files.get(0).closes==1,"Failed stop did not close the output descriptor");
+            check(f.context.resolver.finishes.size()==1 && Boolean.FALSE.equals(f.context.resolver.finishes.get(0).values.get("successful")),
+                    "A failed stop() was not handed to the provider with its stop result");
+            check("rec-1".equals(f.context.resolver.finishes.get(0).getString("recording_id")),
+                    "The finish request does not name the recording the provider created");
+            check(reported(f.context.resolver.finishes.get(0),false,true,true),"A failed stop() was reported as a proven close");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.releaseFailure=true;
+            f.active("D");f.state(CallState.ACTIVE,CallState.NONE,"D");f.scheduler.drain();
+            check(reported(f.context.resolver.finishes.get(0),true,false,true),"A failed release() was reported as a proven close");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.closeFailure=true;
+            f.active("E");f.state(CallState.ACTIVE,CallState.NONE,"E");f.scheduler.drain();
+            check(reported(f.context.resolver.finishes.get(0),true,true,false),"A failed descriptor close was reported as closed");
+        }
+        try(Fixture f=new Fixture()) {
+            f.context.resolver.legacyProvider=true;
+            f.active("F");f.state(CallState.ACTIVE,CallState.NONE,"F");f.scheduler.drain();
+            check(f.context.resolver.finishes.size()==1 && "F".equals(f.context.resolver.finishes.get(0).getString("call_id"))
+                    && f.context.resolver.finishes.get(0).getString("recording_id")==null,"A provider without recording ids never heard the call end");
+        }
+        try(Fixture f=new Fixture()) {
+            f.active("G");Object writer=f.context.resolver.creations.get(0).getBinder("writer");
+            f.context.resolver.provider.recipient.binderDied();f.scheduler.drain();
+            f.context.resolver.provider.recipient.binderDied();f.scheduler.drain();
+            List<Bundle> watches=f.context.resolver.watches;
+            check(watches.size()==2 && watches.stream().allMatch(w->"rec-1".equals(w.getString("recording_id")) && w.getBinder("writer")==writer),
+                    "A restarted provider was not handed the same writer token and recording id");
+            f.state(CallState.ACTIVE,CallState.NONE,"G");f.scheduler.drain();
+            f.context.resolver.provider.recipient.binderDied();f.scheduler.drain();
+            check(watches.size()==2,"A finished recording was handed to a restarted provider");
+        }
+        try(Fixture f=new Fixture()) {
+            MediaRecorder.rejectedSources.addAll(List.of(1,4,7));
+            f.state(CallState.CALLING,CallState.ACTIVE,"H");f.sound();f.scheduler.drain();
+            check(f.context.resolver.deletions.size()==1 && "rec-1".equals(f.context.resolver.deletions.get(0).getString("recording_id")),
+                    "An unstarted file was deleted without naming its recording");
+        }
+    }
+
+    private static boolean reported(Bundle finish,boolean stopped,boolean released,boolean closed) {
+        return Boolean.valueOf(stopped).equals(finish.values.get("stopped")) && Boolean.valueOf(released).equals(finish.values.get("released"))
+                && Boolean.valueOf(closed).equals(finish.values.get("closed"));
     }
 
     private static void boundedWork() throws Throwable {

@@ -19,7 +19,7 @@ data class CallRecordingRecord @JvmOverloads constructor(
     val status: String,
     /** True when the call was interrupted and its file was finished afterwards. */
     val recovered: Boolean = false,
-    /** Generated for each recording; a finish must name it. Null only for rows from version 1. */
+    /** Generated for each recording; a finish must name it. Null for rows from version 1 and from hooks built before recording ids. */
     val recordingId: String? = null,
     /** The kernel boot id when the recording started; a different boot id proves its writer is gone. */
     val bootId: String? = null,
@@ -27,14 +27,30 @@ data class CallRecordingRecord @JvmOverloads constructor(
     val writerDoneAt: Long? = null
 )
 
-/** Durable one-row-per-call index; audio files are never the source of call identity. */
+/** Durable index with one row per recording; audio files are never the source of call identity. */
 class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelper(
     context.applicationContext, DATABASE_NAME, null, VERSION
 ) {
-    override fun onCreate(db: SQLiteDatabase) {
+    override fun onCreate(db: SQLiteDatabase) = createTable(db)
+
+    /**
+     * Version 2 keys rows by recording, not by call. SQLite cannot drop a primary key in place, so
+     * the table is copied; old rows keep their values and have no recording id or proof.
+     */
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion >= 2) return
+        db.execSQL("ALTER TABLE call_recordings RENAME TO call_recordings_v1")
+        db.execSQL("DROP INDEX IF EXISTS call_recordings_started_at")
+        createTable(db)
+        val columns = "call_id, contact_jid, contact_name, direction, target_package, started_at, ended_at, recording_path, status"
+        db.execSQL("INSERT INTO call_recordings ($columns) SELECT $columns FROM call_recordings_v1")
+        db.execSQL("DROP TABLE call_recordings_v1")
+    }
+
+    private fun createTable(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE call_recordings (
-                call_id TEXT PRIMARY KEY NOT NULL,
+                call_id TEXT NOT NULL,
                 contact_jid TEXT,
                 contact_name TEXT NOT NULL,
                 direction TEXT NOT NULL CHECK(direction IN ('incoming','outgoing','unknown')),
@@ -42,43 +58,28 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                 started_at INTEGER NOT NULL,
                 ended_at INTEGER,
                 recording_path TEXT NOT NULL UNIQUE,
-                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed'))
+                status TEXT NOT NULL CHECK(status IN ('recording','completed','failed')),
+                recovered INTEGER NOT NULL DEFAULT 0,
+                recording_id TEXT UNIQUE,
+                boot_id TEXT,
+                writer_done_at INTEGER
             )""".trimIndent()
         )
         db.execSQL("CREATE INDEX call_recordings_started_at ON call_recordings(started_at DESC)")
-        onUpgrade(db, 1, VERSION)
+        // One live recording per call and app; finished rows of the same call stay.
+        db.execSQL("CREATE UNIQUE INDEX call_recordings_live ON call_recordings(target_package, call_id) WHERE status = 'recording'")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Adds columns only; existing rows keep every value and read as not recovered, with no
-        // recording id, boot id or writer evidence.
-        if (oldVersion < 2) {
-            db.execSQL("ALTER TABLE call_recordings ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0")
-            db.execSQL("ALTER TABLE call_recordings ADD COLUMN recording_id TEXT")
-            db.execSQL("ALTER TABLE call_recordings ADD COLUMN boot_id TEXT")
-            db.execSQL("ALTER TABLE call_recordings ADD COLUMN writer_done_at INTEGER")
-            db.execSQL("CREATE UNIQUE INDEX call_recordings_recording_id ON call_recordings(recording_id)")
-        }
-    }
-
-    /** Adds a row, replacing a finished row of the same call. False while that row is still `recording`. */
-    fun begin(record: CallRecordingRecord): Boolean {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete("call_recordings", "call_id = ? AND status != 'recording'", arrayOf(record.callId))
-            val added = db.insertWithOnConflict("call_recordings", null, record.values(), SQLiteDatabase.CONFLICT_IGNORE) != -1L
-            if (added) db.setTransactionSuccessful()
-            return added
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun find(callId: String): CallRecordingRecord? = query("call_id = ?", arrayOf(callId)).firstOrNull()
+    /** Adds a row. False when the path or recording id is taken or the call is already recording in that app. */
+    fun begin(record: CallRecordingRecord): Boolean =
+        writableDatabase.insertWithOnConflict("call_recordings", null, record.values(), SQLiteDatabase.CONFLICT_IGNORE) != -1L
 
     fun findRecording(recordingId: String): CallRecordingRecord? =
         query("recording_id = ?", arrayOf(recordingId)).firstOrNull()
+
+    /** The live row a hook built before recording ids created for [callId], when exactly one exists. */
+    fun findLegacy(callId: String): CallRecordingRecord? =
+        query("call_id = ? AND recording_id IS NULL AND status = 'recording'", arrayOf(callId)).singleOrNull()
 
     /** Records when the file of a recording still in `recording` state is final. True when stored. */
     fun markWriterDone(recordingId: String, doneAt: Long): Boolean =
@@ -92,11 +93,16 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
             put("status", status)
             put("recovered", if (recovered) 1 else 0)
         }
-        val sameRecording = if (row.recordingId == null) "recording_id IS NULL" else "recording_id = ?"
-        val arguments = listOfNotNull(row.callId, row.status, row.recordingId).toTypedArray()
-        return writableDatabase.update("call_recordings", values,
-            "call_id = ? AND status = ? AND $sameRecording", arguments) == 1
+        return writableDatabase.update("call_recordings", values, "${same(row)} AND status = ?",
+            listOfNotNull(row.recordingPath, row.recordingId, row.status).toTypedArray()) == 1
     }
+
+    /** Removes exactly [row]: same path and recording id. True when it was removed. */
+    fun delete(row: CallRecordingRecord): Boolean =
+        writableDatabase.delete("call_recordings", same(row), listOfNotNull(row.recordingPath, row.recordingId).toTypedArray()) > 0
+
+    private fun same(row: CallRecordingRecord) =
+        "recording_path = ? AND " + if (row.recordingId == null) "recording_id IS NULL" else "recording_id = ?"
 
     /** Returns true when a row was removed. */
     fun deleteByPath(path: String): Boolean =
@@ -130,7 +136,10 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
         return result
     }
 
-    /** Imports metadata delivered alongside an audio file (backup/restore and test seeding). */
+    /**
+     * Imports metadata delivered alongside an audio file (backup/restore and test seeding). A file
+     * that already has a row keeps that row as it is.
+     */
     fun importSidecars(directory: File) {
         directory.listFiles { file -> file.isFile && file.name.endsWith(".call.json") }
             ?.forEach { sidecar ->
@@ -148,7 +157,8 @@ class CallRecordingStore private constructor(context: Context) : SQLiteOpenHelpe
                         endedAt = json.optLong("ended_at", audio.lastModified()),
                         recordingPath = audio.absolutePath,
                         status = "completed",
-                        recovered = json.optBoolean("recovered", false)
+                        recovered = json.optBoolean("recovered", false),
+                        recordingId = json.optString("recording_id").takeIf { it.isNotBlank() }
                     ))
                 }
             }

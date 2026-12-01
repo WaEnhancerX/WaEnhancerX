@@ -2,10 +2,9 @@
 """Compile the production call-recording index, writer registry and finalizer; run them on Android's SQLite.
 
 Pinned Robolectric 4.17 on Android API 24 and 34 with real SQLite files and real temporary
-files. Covers the writer proof (finish, Binder death plus settle time, another boot), recording
-identity, audio checks before a row is completed, deletion of files without audio only, results
-under injected SQLite and file failures, per-row errors in the recovery sweep, the database
-upgrade from version 1 and the sidecar `recovered` flag.
+files. Covers the writer proof, held proof, a restarted provider, older hooks, recording identity,
+how media verdicts change rows and files, injected SQLite and file failures, the sweep, the
+version 1 upgrade and sidecars. Media builders come from qa/fixtures/RecordingMediaChecks.java.
 The containers are synthetic byte layouts; playback of real recordings is a device check (see
 qa/CALL_RECORDING_CRASH_SAFETY_ACCEPTANCE.md).
 
@@ -25,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CALLS = Path('app/src/main/java/com/waenhancer/calls')
 JAVA_SOURCES = [CALLS / 'RecordingMedia.java', CALLS / 'CallRecordingWriters.java']
 KOTLIN_SOURCES = [CALLS / 'CallRecordingStore.kt', CALLS / 'CallRecordingFinalizer.kt']
-FIXTURES = [Path('qa/fixtures/CallRecordingCrashSafetyTest.java')]
+FIXTURES = [Path('qa/fixtures/RecordingMediaChecks.java'), Path('qa/fixtures/CallRecordingCrashSafetyTest.java')]
 TEST_CLASS = 'com.waenhancer.calls.CallRecordingCrashSafetyTest'
 SDK_LEVELS = 2
 POM = '''<project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -99,8 +98,11 @@ def main():
     # The Java sources do not use Kotlin classes, so they compile first, as in the device probe.
     run(['javac', '--release', '17', '-cp', production_cp, '-d', str(classes),
          *[str(root / p) for p in JAVA_SOURCES]], out / 'javac-production.log')
-    run([compiler, '-jvm-target', '17', '-classpath', production_cp, '-d', str(classes),
-         *[str(root / p) for p in KOTLIN_SOURCES]], out / 'kotlinc-production.log')
+    # kotlinc.bat on Windows splits an unquoted classpath at ';'; an argument file keeps it whole.
+    kotlin_args = ['-jvm-target', '17', '-classpath', production_cp, '-d', str(classes),
+                   *[str(root / p) for p in KOTLIN_SOURCES]]
+    (out / 'kotlinc.args').write_text(''.join('"' + a.replace('\\', '/') + '"\n' for a in kotlin_args))
+    run([compiler, '@' + str(out / 'kotlinc.args')], out / 'kotlinc-production.log')
     run(['javac', '--release', '17', '-cp', test_cp, '-d', str(classes),
          *[str(root / p) for p in FIXTURES]], out / 'javac-tests.log')
     opens = ['java.base/java.lang', 'java.base/java.util', 'java.base/java.io', 'java.base/java.net',

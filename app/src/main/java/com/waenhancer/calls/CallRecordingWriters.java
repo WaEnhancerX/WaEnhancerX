@@ -10,7 +10,8 @@ import java.util.Map;
  * Watches the writers of call recordings through Binder tokens, keyed by recording id. The hook
  * holds its token until it has stopped and closed the file; the kernel reports the token's death
  * when the hooked process dies, for any reason. Links live in this process only, so the listener
- * stores each death in the row (see {@link CallRecordingFinalizer#writerDied}).
+ * stores each death in the row (see {@link CallRecordingFinalizer#writerDied}). Proof that could
+ * not be stored yet is held here and stored again by later calls.
  */
 public final class CallRecordingWriters {
     /** Called on a Binder thread when a writer dies before finishing its recording. */
@@ -19,6 +20,7 @@ public final class CallRecordingWriters {
     }
 
     private final Map<String, Link> links = new HashMap<>();
+    private final Map<String, Long> proofs = new HashMap<>();
     private final DeathListener listener;
 
     public CallRecordingWriters(DeathListener listener) {
@@ -62,6 +64,20 @@ public final class CallRecordingWriters {
     public synchronized void forget(String recordingId) {
         Link link = links.remove(recordingId);
         if (link != null) unlink(link);
+    }
+
+    /** Holds proof, as the {@code elapsedRealtime} from which the file is final, until the row stores it. The first proof stays. */
+    public synchronized void holdProof(String recordingId, long doneAt) {
+        proofs.putIfAbsent(recordingId, doneAt);
+    }
+
+    public synchronized Map<String, Long> heldProofs() {
+        return new HashMap<>(proofs);
+    }
+
+    /** The row stored the proof, or no longer needs it. */
+    public synchronized void dropProof(String recordingId) {
+        proofs.remove(recordingId);
     }
 
     private static void unlink(Link link) {

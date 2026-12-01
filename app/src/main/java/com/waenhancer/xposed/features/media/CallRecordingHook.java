@@ -6,6 +6,7 @@ import android.media.MediaRecorder;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.NonNull;
@@ -95,6 +96,36 @@ public final class CallRecordingHook extends BaseFeature {
             }
         } catch (Throwable failure) {
             XposedBridge.log(TAG + " recovery failed: " + failure.getClass().getSimpleName());
+        }
+    }
+
+    /** When the provider process dies, hand this writer token to the next one, so a later death of this process still counts. */
+    private void watchProvider(IBinder provider, String recordingId, Binder token) {
+        if (provider == null) return;
+        Runnable onDeath = () -> {
+            try { worker.execute(() -> rewatch(recordingId, token)); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
+        };
+        try {
+            provider.linkToDeath(onDeath::run, 0);
+        } catch (Throwable alreadyDead) {
+            onDeath.run();
+        }
+    }
+
+    private void rewatch(String recordingId, Binder token) {
+        if (token != writerToken) return;
+        try {
+            Bundle request = new Bundle();
+            request.putString("recording_id", recordingId);
+            request.putBinder("writer", token);
+            Bundle response = HookProviderIpc.call(context, "watch_call_recording", null, request);
+            if (response == null || !response.getBoolean("success")) {
+                XposedBridge.log(TAG + " watch failed");
+                return;
+            }
+            watchProvider(response.getBinder("provider"), recordingId, token);
+        } catch (Throwable failure) {
+            XposedBridge.log(TAG + " watch failed: " + failure.getClass().getSimpleName());
         }
     }
 
@@ -286,6 +317,7 @@ public final class CallRecordingHook extends BaseFeature {
                     : response.getParcelable("descriptor");
             outputPath = response.getString("path");
             outputRecordingId = response.getString("recording_id");
+            if (outputRecordingId != null) watchProvider(response.getBinder("provider"), outputRecordingId, writerToken);
             if (destination == null) throw new IllegalStateException("Could not open output file");
 
             boolean preferCallAudio = prefs.getBoolean("call_recording_use_root", false);
@@ -313,7 +345,7 @@ public final class CallRecordingHook extends BaseFeature {
                 XposedBridge.log(TAG + " start failed: " + failure.getClass().getSimpleName());
             }
             recording.set(false);
-            closeDestination(true, false);
+            closeDestination(true, false, false);
         }
     }
 
@@ -342,22 +374,23 @@ public final class CallRecordingHook extends BaseFeature {
         if (!recording.getAndSet(false)) return;
         MediaRecorder active = recorder;
         recorder = null;
-        boolean valid = false;
+        boolean stopped = false, released = false;
         try {
             if (active != null) {
                 active.stop();
-                valid = true;
+                stopped = true;
             }
         } catch (Throwable failure) {
             XposedBridge.log(TAG + " stop failed: " + failure.getClass().getSimpleName());
         } finally {
             try {
                 if (active != null) active.release();
+                released = true;
             } catch (Throwable failure) {
                 XposedBridge.log(TAG + " release failed: " + failure.getClass().getSimpleName());
             } finally {
                 // A failed stop() keeps the file; the provider decides from its content.
-                closeDestination(false, valid);
+                closeDestination(false, stopped, released);
             }
         }
     }
@@ -371,26 +404,35 @@ public final class CallRecordingHook extends BaseFeature {
         try { active.release(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
     }
 
-    private void closeDestination(boolean deleteUnstarted, boolean stopped) {
+    private void closeDestination(boolean deleteUnstarted, boolean stopped, boolean released) {
         ParcelFileDescriptor active = destination;
         destination = null;
-        try { if (active != null) active.close(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
+        boolean closed = false;
+        try {
+            if (active != null) active.close();
+            closed = true;
+        } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         if (deleteUnstarted && outputPath != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("name", outputName);
+                request.putString("recording_id", outputRecordingId);
                 HookProviderIpc.call(context,
                         "delete_call_recording", null, request);
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         }
-        // Only a recording the provider created and named is finished, never a guess by call id.
-        if (outputCallId != null && outputRecordingId != null) {
+        // An older provider returns no recording id; it finishes by call id.
+        if (outputCallId != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("call_id", outputCallId);
                 request.putString("recording_id", outputRecordingId);
                 request.putLong("ended_at", System.currentTimeMillis());
                 request.putBoolean("successful", stopped);
+                // Only all three succeeding proves the recorder no longer writes the file.
+                request.putBoolean("stopped", stopped);
+                request.putBoolean("released", released);
+                request.putBoolean("closed", closed);
                 Bundle response = HookProviderIpc.call(context,
                         "finish_call_recording", null, request);
                 if (!deleteUnstarted && (response == null || !response.getBoolean("success"))) {
