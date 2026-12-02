@@ -1,0 +1,1 @@
+Preserve voice-note and view-once receipt privacy when media-type lookup returns unknown (-1); keep receipts unchanged when neither played privacy option applies.
