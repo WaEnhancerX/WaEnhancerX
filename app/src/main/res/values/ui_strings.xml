@@ -922,6 +922,7 @@
     <string name="waex_ui_show_as_deleted" formatted="false">"Show as Deleted Message"</string>
     <string name="waex_ui_show_as_deleted_desc" formatted="false">"Display deleted messages using WhatsApp\'s native deleted message layout"</string>
     <string name="waex_ui_message_device_source" formatted="false">"Message Device Source"</string>
+    <string name="waex_ui_seen_trace" formatted="false">"Seen Trace"</string>
     <string name="waex_ui_minor_fixes" formatted="false">"Minor Fixes"</string>
     <string name="waex_ui_preserve_delete_for_me" formatted="false">"Preserve Delete For Me"</string>
     <string name="waex_ui_copy_status_text" formatted="false">"Copy Status Text"</string>

@@ -185,6 +185,8 @@
     <string name="feat_removeseemore_desc">Disable "See More" button and show all long messages</string>
     <string name="feat_message_device_source_title">Show Message Device Source</string>
     <string name="feat_message_device_source_desc">Shows whether a message was sent from the primary device or a linked device</string>
+    <string name="feat_seen_trace_title">Seen Trace</string>
+    <string name="feat_seen_trace_desc">Marks each received message with a dot: green when your read receipt was sent, red when it was withheld. Pairs with Hide Read Receipts / Ghost Mode.</string>
     <string name="feat_preserve_delete_for_me_title">Delete (for me)</string>
     <string name="feat_preserve_delete_for_me_desc">Retain messages locally when Delete for Me is selected</string>
     <string name="feat_removeforwardlimit_title">Remove Forward Limit</string>

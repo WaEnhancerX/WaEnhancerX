@@ -37,6 +37,7 @@ import com.waenhancer.xposed.features.conversation.CopyStatusTextHook;
 import com.waenhancer.xposed.features.conversation.DoubleTapReactionHook;
 import com.waenhancer.xposed.features.conversation.JumpFirstMessageHook;
 import com.waenhancer.xposed.features.conversation.MessageDeviceSourceHook;
+import com.waenhancer.xposed.features.conversation.SeenTraceHook;
 import com.waenhancer.xposed.features.conversation.MinorFixesHook;
 import com.waenhancer.xposed.features.conversation.PreserveDeleteForMeHook;
 import com.waenhancer.xposed.features.conversation.RemoveSeeMoreHook;
@@ -407,6 +408,10 @@ public final class FeatureRegistry {
         registerFeature(MessageDeviceSourceHook.class, "Conversation",
                 () -> prefs.getBoolean("message_device_source", false),
                 () -> new MessageDeviceSourceHook(context, classLoader, prefs));
+
+        registerFeature(SeenTraceHook.class, "Conversation",
+                () -> prefs.getBoolean("seen_trace", false),
+                () -> new SeenTraceHook(context, classLoader, prefs));
 
         registerFeature(MinorFixesHook.class, "Conversation",
                 () -> new MinorFixesHook(context, classLoader, prefs));
