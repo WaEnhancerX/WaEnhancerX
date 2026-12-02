@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,8 +23,8 @@ import java.util.Map;
 import java.util.Set;
 import com.waenhancer.config.PreferenceRestartTracker;
 import com.waenhancer.config.PreferenceSchema;
+import com.waenhancer.calls.CallRecordingFinalizer;
 import com.waenhancer.calls.CallRecordingRecord;
-import com.waenhancer.calls.CallRecordingStore;
 import com.waenhancer.calls.RecordingOutputFiles;
 import com.waenhancer.core.transcription.TranscriptionRequestHandler;
 import com.waenhancer.licensing.LicenseManager;
@@ -44,6 +45,8 @@ public class HookProvider extends ContentProvider {
     public static final String AUTHORITY = "com.waenhancer.hookprovider";
     public static final String KEY_VALUES = "values";
     public static final String KEY_SETS = "sets";
+    /** Hooks link to this token; its death tells them to hand their writer tokens to the next process. */
+    private static final Binder PROCESS_TOKEN = new Binder();
     @Override
     public boolean onCreate() {
 
@@ -133,7 +136,9 @@ public class HookProvider extends ContentProvider {
             }
 
             if ("create_call_recording".equals(method)) {
-                if (extras == null) return null;
+                // The row's app comes from the Binder caller, never from the request.
+                String app = targetPackageForCaller(context, callerUid);
+                if (extras == null || app == null) return null;
                 String requestedName = extras.getString("name", "Call.m4a");
                 String safeName = RecordingOutputFiles.safeName(requestedName);
                 if (safeName == null) return null;
@@ -148,6 +153,7 @@ public class HookProvider extends ContentProvider {
                 }
                 if (output == null) return null;
                 ParcelFileDescriptor descriptor = null;
+                CallRecordingRecord row = null;
                 try {
                     // Only open the file exclusively created above; never truncate it.
                     descriptor = ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_WRITE);
@@ -156,55 +162,100 @@ public class HookProvider extends ContentProvider {
                     result.putString("path", output.getAbsolutePath());
                     String callId = extras.getString("call_id");
                     if (callId != null && !callId.isEmpty()) {
-                        CallRecordingStore.get(context).begin(new CallRecordingRecord(
+                        // The hook keeps its writer token until it has stopped; its death means the
+                        // hooked process died mid-call. A finish must name the recording id.
+                        row = CallRecordingFinalizer.get(context).begin(new CallRecordingRecord(
                                 callId,
                                 extras.getString("contact_jid"),
                                 extras.getString("contact_name", "Unknown contact"),
                                 extras.getString("direction", "unknown"),
-                                extras.getString("target_package", "unknown"),
+                                app,
                                 extras.getLong("started_at", System.currentTimeMillis()),
                                 null,
                                 output.getAbsolutePath(),
-                                "recording"));
+                                "recording"), extras.getBinder("writer"));
+                        if (row == null) throw new IllegalStateException("The call is still being recorded");
+                        result.putString("recording_id", row.getRecordingId());
+                        result.putBinder("provider", PROCESS_TOKEN);
                     }
                     return result;
                 } catch (IOException | RuntimeException ignored) {
-                    // Do not leave an orphaned empty file if opening or indexing fails.
+                    // Leave no file, row or writer watch behind; the next create for this call must work.
                     if (descriptor != null) {
                         try { descriptor.close(); } catch (IOException closeFailure) { /* best effort */ }
                     }
+                    if (row != null) CallRecordingFinalizer.get(context).abandon(row);
                     output.delete();
                     return null;
                 }
             }
 
             if ("finish_call_recording".equals(method)) {
-                if (extras == null) return writeResult(false);
-                String callId = extras.getString("call_id");
-                if (callId == null || callId.isEmpty()) return writeResult(false);
-                CallRecordingStore.get(context).finish(
-                        callId,
-                        extras.getLong("ended_at", System.currentTimeMillis()),
-                        extras.getBoolean("successful", false));
-                return writeResult(true);
+                // Named recording operations act only on rows of the caller's own app (see CallRecordingFinalizer.owned).
+                String callId = extras == null ? null : extras.getString("call_id");
+                String app = targetPackageForCaller(context, callerUid);
+                if (callId == null || callId.isEmpty() || app == null) return writeResult(false);
+                // Hooks built before the close report send only their stop() result.
+                boolean closed = extras.containsKey("closed")
+                        ? extras.getBoolean("stopped") && extras.getBoolean("released") && extras.getBoolean("closed")
+                        : extras.getBoolean("successful", false);
+                return recordingResult(CallRecordingFinalizer.get(context).finishCall(callId,
+                        extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed, app));
+            }
+
+            if ("watch_call_recording".equals(method)) {
+                // This process restarted; the hook hands over its writer token again.
+                String recordingId = extras == null ? null : extras.getString("recording_id");
+                IBinder writer = extras == null ? null : extras.getBinder("writer");
+                String app = targetPackageForCaller(context, callerUid);
+                Bundle result = writeResult(recordingId != null && writer != null && app != null
+                        && CallRecordingFinalizer.get(context).watch(recordingId, writer, app));
+                result.putBinder("provider", PROCESS_TOKEN);
+                return result;
+            }
+
+            if ("recover_call_recordings".equals(method)) {
+                // Rows whose writer may still be alive are left alone (see CallRecordingFinalizer).
+                Bundle result = writeResult(true);
+                ArrayList<String> deleted = new ArrayList<>();
+                int completed = 0, failed = 0, waiting = 0, errors = 0;
+                for (CallRecordingFinalizer.Result row : CallRecordingFinalizer.get(context).recoverInterrupted()) {
+                    deleted.addAll(row.getDeleted());
+                    switch (row.getOutcome()) {
+                        case COMPLETED: completed++; break;
+                        case WRITER_ALIVE: waiting++; break;
+                        case ERROR: errors++; break;
+                        default: failed++; break;
+                    }
+                }
+                result.putBoolean("success", errors == 0);
+                result.putInt("completed", completed);
+                result.putInt("failed", failed);
+                result.putInt("waiting", waiting);
+                result.putInt("errors", errors);
+                result.putStringArrayList("deleted", deleted);
+                return result;
             }
 
             if ("delete_call_recording".equals(method)) {
                 if (extras == null) return null;
                 String requestedName = extras.getString("name", "");
                 String safeName = RecordingOutputFiles.safeName(requestedName);
-                if (safeName == null) {
+                String app = targetPackageForCaller(context, callerUid);
+                if (safeName == null || app == null) {
                     Bundle result = new Bundle();
                     result.putBoolean("deleted", false);
                     return result;
                 }
                 File base = context.getExternalFilesDir(null);
                 if (base == null) base = context.getFilesDir();
-                boolean deleted = new File(new File(base, "CallRecordings"), safeName).delete();
-                String path = new File(new File(base, "CallRecordings"), safeName).getAbsolutePath();
-                CallRecordingStore.get(context).deleteByPath(path);
+                File target = new File(new File(base, "CallRecordings"), safeName);
+                // Only the named recording's own file; the row stays when the file could not be deleted.
+                CallRecordingFinalizer.Deletion deletion = CallRecordingFinalizer.get(context)
+                        .deleteRecording(target, extras.getString("recording_id"), app, extras.getString("call_id"));
                 Bundle result = new Bundle();
-                result.putBoolean("deleted", deleted);
+                result.putBoolean("deleted", deletion.getFileDeleted());
+                result.putBoolean("row_changed", deletion.getRowChanged());
                 return result;
             }
 
@@ -513,6 +564,16 @@ public class HookProvider extends ContentProvider {
         Bundle result = new Bundle();
         result.putBundle(KEY_VALUES, values);
         result.putBundle(KEY_SETS, sets);
+        return result;
+    }
+
+    /** Reports what finishing a recording really did, so the hook can log a failure. */
+    private static Bundle recordingResult(CallRecordingFinalizer.Result finished) {
+        Bundle result = writeResult(finished.getSucceeded());
+        result.putString("outcome", finished.getOutcome().name());
+        result.putString("path", finished.getPath());
+        result.putStringArrayList("deleted", new ArrayList<>(finished.getDeleted()));
+        result.putBoolean("row_changed", finished.getRowChanged());
         return result;
     }
 

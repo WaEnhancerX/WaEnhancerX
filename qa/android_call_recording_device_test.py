@@ -39,6 +39,9 @@ PRODUCTION = [
     PKG / "xposed/bridge/PreferenceWriteTypePolicy.java",
     PKG / "calls/RecordingOutputFiles.java",
     PKG / "calls/CallRecordingStore.kt",
+    PKG / "calls/CallRecordingFinalizer.kt",
+    PKG / "calls/CallRecordingWriters.java",
+    PKG / "calls/RecordingMedia.java",
     PKG / "config/PreferenceSchema.java",
     PKG / "utils/DeclaredWhatsAppTargets.java",
     PKG / "utils/ContactIdentityPolicy.java",
@@ -125,11 +128,14 @@ public final class ProbeActivity extends Activity {
       throw new AssertionError(name+": "+failure.getMessage(),failure);
     }
   }
+  // Writer tokens stay alive until the probe exits, so the provider never sees these writers die.
+  private final java.util.List<android.os.Binder> writers=java.util.Collections.synchronizedList(new java.util.ArrayList<>());
   private Bundle create(String name, String id) {
     Bundle extras=new Bundle(); extras.putString("name",name);
     if(id!=null){extras.putString("call_id",id);extras.putString("contact_name","Synthetic fixture")
       ;extras.putString("direction","unknown");extras.putString("target_package",getPackageName());
-      extras.putLong("started_at",1730000000000L);}
+      extras.putLong("started_at",1730000000000L);
+      android.os.Binder writer=new android.os.Binder();writers.add(writer);extras.putBinder("writer",writer);}
     return getContentResolver().call(endpoint,"create_call_recording",null,extras);
   }
   @SuppressWarnings("deprecation") private ParcelFileDescriptor descriptor(Bundle result) {
@@ -152,8 +158,9 @@ public final class ProbeActivity extends Activity {
     try(SQLiteDatabase db=database(false);Cursor c=db.rawQuery("SELECT COUNT(*) FROM call_recordings WHERE call_id=?",new String[]{id})){
       check(c.moveToFirst(),"missing count");return c.getInt(0);}
   }
-  private void finishRecording(String id,boolean successful){Bundle b=new Bundle();b.putString("call_id",id);
-    b.putLong("ended_at",1730000000999L);b.putBoolean("successful",successful);
+  private void finishRecording(String id,String recordingId){Bundle b=new Bundle();b.putString("call_id",id);
+    b.putString("recording_id",recordingId);b.putLong("ended_at",1730000000999L);b.putBoolean("successful",true);
+    b.putBoolean("stopped",true);b.putBoolean("released",true);b.putBoolean("closed",true);
     Bundle r=getContentResolver().call(endpoint,"finish_call_recording",null,b);
     check(r!=null&&r.getBoolean("success"),"finish rejected");}
   private int providerPid(){
@@ -167,13 +174,16 @@ public final class ProbeActivity extends Activity {
     String[] names=new File("/proc/"+pid+"/fd").list();return names==null?-1:names.length;}
   private void runCases() throws Exception {
     final String first=token+"-first.m4a",firstId=token+"-a",secondId=token+"-b";
-    final byte[] original="synthetic previous recording bytes".getBytes(StandardCharsets.UTF_8);
+    // The smallest MPEG-4 the provider accepts as audio: one audio track, one indexed sample, its chunk in mdat.
+    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,100,'m','o','o','v',0,0,0,92,'t','r','a','k',0,0,0,84,'m','d','i','a',
+      0,0,0,20,'h','d','l','r',0,0,0,0,0,0,0,0,'s','o','u','n',0,0,0,56,'m','i','n','f',0,0,0,48,'s','t','b','l',
+      0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,20,'s','t','c','o',0,0,0,0,0,0,0,1,0,0,0,8};
     test("shell_rejection_has_no_file",()->check(!new File(directory,"shell-denied-"+token+".m4a").exists(),"shell created file"));
     test("create_write_finish",()->{
       Bundle result=create(first,firstId);write(result,original);
       check(new File(result.getString("path")).getCanonicalFile().getParentFile().equals(directory.getCanonicalFile()),"wrong output directory");
       check(Arrays.equals(original,read(new File(directory,first))),"first bytes changed");
-      check(rows(firstId)==1,"first metadata missing");finishRecording(firstId,true);
+      check(rows(firstId)==1,"first metadata missing");finishRecording(firstId,result.getString("recording_id"));
     });
     test("provider_uses_separate_process",()->{
       int pid=providerPid();check(pid>0&&pid!=android.os.Process.myPid(),"provider process identity not verified");

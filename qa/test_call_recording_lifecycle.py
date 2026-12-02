@@ -11,6 +11,8 @@ import argparse, hashlib, json, os, subprocess, tempfile
 ROOT = Path(__file__).resolve().parents[1]
 STUBS = {
     'androidx/annotation/NonNull.java': 'package androidx.annotation; public @interface NonNull {}',
+    'androidx/annotation/VisibleForTesting.java': 'package androidx.annotation; public @interface VisibleForTesting {}',
+    'android/os/RemoteException.java': 'package android.os; public class RemoteException extends Exception {}',
     'android/net/Uri.java': 'package android.net; public class Uri {public static Uri parse(String value){return new Uri();}}',
     'android/os/Build.java': '''package android.os; public final class Build {
       public static class VERSION {public static int SDK_INT=34;}
@@ -38,6 +40,7 @@ STUBS = {
       public ContentResolver getContentResolver(){return resolver;} public Context getApplicationContext(){return this;}
       public String getPackageName(){return "com.whatsapp";}
       public static class ContentResolver {public final List<ParcelFileDescriptor> files=new ArrayList<>(); public int deletes,creates; public boolean fail;
+        public ContentProviderClient acquireUnstableContentProviderClient(Uri uri){return new ContentProviderClient(this);}
         public Bundle call(Uri uri,String method,String argument,Bundle request){
           if(method.equals("create_call_recording")){creates++;if(fail)return null;
             Bundle result=new Bundle(); ParcelFileDescriptor fd=new ParcelFileDescriptor();files.add(fd);
@@ -46,6 +49,12 @@ STUBS = {
           throw new AssertionError("Unexpected IPC operation: "+method);
         }
       }
+    }''',
+    'android/content/ContentProviderClient.java': '''package android.content; import android.os.*;
+    public class ContentProviderClient implements AutoCloseable {private final Context.ContentResolver resolver;
+      public ContentProviderClient(Context.ContentResolver r){resolver=r;}
+      public Bundle call(String method,String argument,Bundle request) throws RemoteException {return resolver.call(null,method,argument,request);}
+      public void close(){}
     }''',
     'android/media/MediaRecorder.java': '''package android.media; import android.content.Context; import java.io.*; import java.util.*; import java.util.concurrent.*;
     public class MediaRecorder {
@@ -188,6 +197,8 @@ def main():
     if contract.exists():production.append(contract)
     recording_files=args.root/'app/src/main/java/com/waenhancer/calls/RecordingOutputFiles.java'
     if recording_files.exists():production.append(recording_files)
+    production += [args.root/'app/src/main/java/com/waenhancer/xposed/bridge/client/HookProviderIpc.java',
+                   args.root/'app/src/main/java/com/waenhancer/xposed/utils/HookErrors.java']
     sources += [str(s) for s in production]
     sources.append(str(args.root/'qa/fixtures/CallRecordingLifecycleChecks.java'))
     classpath=str(directory/'classes')
