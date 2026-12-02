@@ -1,12 +1,17 @@
 package com.waenhancer.xposed.features.conversation
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.PorterDuff
 import android.os.Handler
 import android.os.Looper
+import android.util.LongSparseArray
 import android.util.LruCache
+import android.util.SparseArray
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HeaderViewListAdapter
@@ -15,13 +20,18 @@ import android.widget.LinearLayout
 import android.widget.ListAdapter
 import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 
+import com.waenhancer.app.R
+import com.waenhancer.utils.UiText
 import com.waenhancer.xposed.core.BaseFeature
 import com.waenhancer.xposed.core.db.HideSeenStore
 import com.waenhancer.xposed.core.wa.WaJid
 import com.waenhancer.xposed.core.wa.WaMessage
+import com.waenhancer.xposed.features.privacy.BlueOnReplyHook
 import com.waenhancer.xposed.utils.ActivityTracker
 import com.waenhancer.xposed.utils.HookErrors
+import com.waenhancer.xposed.utils.HostFields
 
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -31,6 +41,7 @@ import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -70,6 +81,7 @@ class SeenTraceHook(
         }
 
         hookConversationAdapter()
+        hookSelectionMenu()
     }
 
     // ─── Row binding ─────────────────────────────────────────────────────
@@ -105,6 +117,187 @@ class SeenTraceHook(
                 }
             }
         )
+    }
+
+    // ─── Selection menu ("Send blue tick" on long-press) ─────────────────
+
+    /**
+     * Adds a "Send blue tick" item to the message-selection action bar. Hooks the framework
+     * entry points (plain and AppCompat) rather than any WhatsApp-specific selection class, so it
+     * survives version changes. On tap, every selected received message that is still red (owed)
+     * gets its read receipt sent; the rest are ignored. With no selection the user still has the
+     * chat-wide "Send blue tick" overflow button (the seentick feature).
+     */
+    private fun hookSelectionMenu() {
+        val handler = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    injectSelectionItem(param.thisObject as? Activity, param.args.getOrNull(0))
+                } catch (t: Throwable) {
+                    HookErrors.swallowed(TAG, t)
+                }
+            }
+        }
+        XposedBridge.hookAllMethods(Activity::class.java, "onActionModeStarted", handler)
+        // AppCompat routes selection action modes through its own callback on some builds.
+        val appCompat = XposedHelpers.findClassIfExists(
+            "androidx.appcompat.app.AppCompatActivity", classLoader
+        )
+        if (appCompat != null) {
+            XposedBridge.hookAllMethods(appCompat, "onSupportActionModeStarted", handler)
+        }
+    }
+
+    private fun injectSelectionItem(activity: Activity?, mode: Any?) {
+        if (activity == null || mode == null) return
+        if (!isEnabled(PREF_KEY, false)) return
+        if (!activity.javaClass.simpleName.contains("Conversation")) return
+
+        val menu = XposedHelpers.callMethod(mode, "getMenu") as? Menu ?: return
+        if (menu.findItem(MENU_SEND_SEEN) != null) return
+        // Only the message-selection mode exposes selected FMessages; the text-selection bar and
+        // any other action mode yield nothing, so we leave them untouched.
+        if (selectedMessages(mode, activity).isEmpty()) return
+
+        val item = menu.add(0, MENU_SEND_SEEN, 0, UiText.get(R.string.waex_ui_send_blue_tick, "Send blue tick"))
+        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        item.setOnMenuItemClickListener {
+            onSendSeenClicked(activity, mode)
+            true
+        }
+    }
+
+    private fun onSendSeenClicked(activity: Activity, mode: Any) {
+        val byChat = LinkedHashMap<String, MutableSet<String>>()
+        for (message in selectedMessages(mode, activity)) {
+            val fromMe = WaMessage.isFromMe(message)
+            if (fromMe == null || fromMe) continue
+            val chat = WaMessage.remoteJid(message) ?: continue
+            val id = WaMessage.id(message) ?: continue
+            if (id.isEmpty() || !isTrackableChat(chat)) continue
+            byChat.getOrPut(chat) { HashSet() }.add(id)
+        }
+        try {
+            XposedHelpers.callMethod(mode, "finish")
+        } catch (t: Throwable) {
+            HookErrors.swallowed(TAG, t)
+        }
+
+        if (byChat.isEmpty()) {
+            toast(activity, UiText.get(R.string.waex_ui_no_hidden_read_receipt_to_send, "No hidden read receipt to send"))
+            return
+        }
+
+        loadExecutor.execute {
+            var sent = 0
+            var blocked = false
+            for ((chat, ids) in byChat) {
+                val result = BlueOnReplyHook.sendReadReceiptsForIds(chat, ids)
+                if (result < 0) blocked = true else sent += result
+            }
+            val sentFinal = sent
+            val blockedFinal = blocked
+            uiHandler.post {
+                val text = when {
+                    sentFinal > 0 -> UiText.get(R.string.waex_ui_blue_tick_sent, "Blue ticks sent")
+                    blockedFinal -> UiText.get(R.string.waex_ui_hide_delivered_receipts, "Hide Delivered Receipts")
+                    else -> UiText.get(R.string.waex_ui_no_hidden_read_receipt_to_send, "No hidden read receipt to send")
+                }
+                toast(activity, text)
+            }
+        }
+    }
+
+    private fun toast(context: Context, text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * The messages WhatsApp currently has selected. Found by shape, not by any obfuscated name:
+     * the selection is a keyed container (Set / Map / SparseArray / LongSparseArray) of FMessage
+     * objects — the same structure the Delete-for-me path relies on. Plain Lists are skipped so the
+     * full timeline is never mistaken for a selection, and an implausibly large container is
+     * rejected by the same reasoning.
+     *
+     * The action mode is scanned first: it chains to WhatsApp's selection callback, which owns
+     * exactly the selected set, so the full message list the activity holds is never in reach.
+     * The activity is only a fallback for builds that keep the selection elsewhere.
+     */
+    private fun selectedMessages(mode: Any, activity: Any): List<Any> {
+        val fromMode = scanRoot(mode)
+        return if (fromMode.isNotEmpty()) fromMode else scanRoot(activity)
+    }
+
+    private fun scanRoot(root: Any): List<Any> {
+        val out = ArrayList<Any>()
+        val visited = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
+        scanForSelection(root, 0, visited, out)
+        return out
+    }
+
+    private fun scanForSelection(obj: Any?, depth: Int, visited: MutableSet<Any>, out: MutableList<Any>) {
+        if (obj == null || depth > MAX_SCAN_DEPTH || !visited.add(obj)) return
+        var cls: Class<*>? = obj.javaClass
+        while (cls != null && cls != Any::class.java) {
+            val fields = try { HostFields.declared(cls) } catch (t: Throwable) { emptyArray<Field>() }
+            for (field in fields) {
+                if (Modifier.isStatic(field.modifiers) || field.type.isPrimitive) continue
+                val value = try { field.get(obj) } catch (t: Throwable) { continue } ?: continue
+                when (value) {
+                    is Set<*> -> harvest(value, out)
+                    is Map<*, *> -> { harvest(value.values, out); harvest(value.keys, out) }
+                    is SparseArray<*> -> harvestSparse(value, out)
+                    is LongSparseArray<*> -> harvestLongSparse(value, out)
+                    else -> {
+                        // Recurse only into WhatsApp's own objects (a selection manager/controller),
+                        // never into framework types or collection internals.
+                        val typeName = value.javaClass.name
+                        if (out.isEmpty() && (typeName.startsWith("com.whatsapp") || typeName.startsWith("X."))) {
+                            scanForSelection(value, depth + 1, visited, out)
+                        }
+                    }
+                }
+                // First keyed message container found is the selection; stop before merging others.
+                if (out.isNotEmpty()) return
+            }
+            cls = cls.superclass
+        }
+    }
+
+    private fun harvest(items: Iterable<*>, out: MutableList<Any>) {
+        val local = ArrayList<Any>()
+        for (element in items) {
+            if (element != null && WaMessage.key(element) != null) {
+                local.add(element)
+                // A container this large is the full message list, not a user selection.
+                if (local.size > SELECTION_SANITY_CAP) return
+            }
+        }
+        out.addAll(local)
+    }
+
+    private fun harvestSparse(array: SparseArray<*>, out: MutableList<Any>) {
+        val local = ArrayList<Any>()
+        for (i in 0 until array.size()) {
+            val element = array.valueAt(i) ?: continue
+            if (WaMessage.key(element) != null) {
+                local.add(element)
+                if (local.size > SELECTION_SANITY_CAP) return
+            }
+        }
+        out.addAll(local)
+    }
+
+    private fun harvestLongSparse(array: LongSparseArray<*>, out: MutableList<Any>) {
+        val local = ArrayList<Any>()
+        for (i in 0 until array.size()) {
+            val element = array.valueAt(i) ?: continue
+            if (WaMessage.key(element) != null) {
+                local.add(element)
+                if (local.size > SELECTION_SANITY_CAP) return
+            }
+        }
+        out.addAll(local)
     }
 
     private fun bindRow(row: ViewGroup, message: Any) {
@@ -379,6 +572,11 @@ class SeenTraceHook(
 
         private const val JID_CACHE_SIZE = 24
         private const val REFRESH_DEBOUNCE_MS = 80L
+
+        // Stable, unlikely-to-collide id for our selection-menu item.
+        private const val MENU_SEND_SEEN = 0x7EAE0013
+        private const val MAX_SCAN_DEPTH = 4
+        private const val SELECTION_SANITY_CAP = 100
 
         @Volatile private var idsResolved = false
         @Volatile private var dateWrapperId = 0
