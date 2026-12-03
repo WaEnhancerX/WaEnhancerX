@@ -29,14 +29,17 @@ import com.waenhancer.xposed.utils.ActivityTracker;
 import com.waenhancer.xposed.features.automation.PresenceToastsHook;
 import com.waenhancer.xposed.features.automation.TaskerIntegrationHook;
 import com.waenhancer.xposed.features.conversation.AntiEditMessagesHook;
+import com.waenhancer.xposed.features.conversation.BroadcastTagHook;
 import com.waenhancer.xposed.features.conversation.ChatBubbleColorsHook;
 import com.waenhancer.xposed.features.conversation.ChatLimitsBypassHook;
+import com.waenhancer.xposed.features.conversation.CopyStampRemovalHook;
 import com.waenhancer.xposed.features.conversation.CopyStatusTextHook;
 import com.waenhancer.xposed.features.conversation.DoubleTapReactionHook;
 import com.waenhancer.xposed.features.conversation.JumpFirstMessageHook;
 import com.waenhancer.xposed.features.conversation.MessageDeviceSourceHook;
 import com.waenhancer.xposed.features.conversation.MinorFixesHook;
 import com.waenhancer.xposed.features.conversation.PreserveDeleteForMeHook;
+import com.waenhancer.xposed.features.conversation.RemoveSeeMoreHook;
 import com.waenhancer.xposed.features.conversation.StickerConfirmHook;
 import com.waenhancer.xposed.features.conversation.StickerOutlineHook;
 import com.waenhancer.xposed.features.customization.ChannelRecommendationsFilterHook;
@@ -332,6 +335,18 @@ public final class FeatureRegistry {
         registerFeature(StickerOutlineHook.class, "Conversation",
                 () -> prefs.getBoolean(StickerOutlineHook.PREF_KEY, false),
                 () -> new StickerOutlineHook(context, classLoader, prefs));
+
+        registerFeature(RemoveSeeMoreHook.class, "Conversation",
+                () -> prefs.getBoolean(RemoveSeeMoreHook.PREF_KEY, false),
+                () -> new RemoveSeeMoreHook(context, classLoader, prefs));
+
+        registerFeature(CopyStampRemovalHook.class, "Conversation",
+                () -> prefs.getBoolean(CopyStampRemovalHook.PREF_KEY, false),
+                () -> new CopyStampRemovalHook(context, classLoader, prefs));
+
+        registerFeature(BroadcastTagHook.class, "Conversation",
+                () -> prefs.getBoolean(BroadcastTagHook.PREF_KEY, false),
+                () -> new BroadcastTagHook(context, classLoader, prefs));
 
         registerFeature(JumpFirstMessageHook.class, "Conversation",
                 () -> prefs.getBoolean("jump_to_first_message", false),
