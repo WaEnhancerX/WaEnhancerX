@@ -1,0 +1,2 @@
+[Added]
+- Support for WhatsApp 2.26.47.xx.
