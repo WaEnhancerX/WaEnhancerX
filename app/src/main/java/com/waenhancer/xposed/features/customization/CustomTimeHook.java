@@ -7,20 +7,25 @@ import com.waenhancer.xposed.core.BaseFeature;
 import com.waenhancer.xposed.core.devkit.DexSearchEngine;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
+import org.luckypray.dexkit.DexKitBridge;
 import org.luckypray.dexkit.query.FindMethod;
 import org.luckypray.dexkit.query.matchers.MethodMatcher;
 import org.luckypray.dexkit.result.MethodData;
+import org.luckypray.dexkit.result.MethodDataList;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class CustomTimeHook extends BaseFeature {
 
     private static final String TAG = "[WAEX][CustomTime]";
+    private static final String CALENDAR_TYPE = "java.util.Calendar";
 
     public CustomTimeHook(@NonNull Context context,
                           @NonNull ClassLoader classLoader,
@@ -38,6 +43,42 @@ public class CustomTimeHook extends BaseFeature {
     @Override
     public String getCategory() {
         return "Customization";
+    }
+
+    /**
+     * Finds the static (context, Calendar) formatter behind message timestamps. Older builds pick
+     * the time pattern inside it; newer ones moved that into a (Locale, boolean) helper, so the
+     * formatter is then found as the helper's only matching caller.
+     */
+    private static Method findTimeFormatter(DexKitBridge bridge, ClassLoader loader)
+            throws NoSuchMethodException {
+        MethodData direct = bridge.findMethod(FindMethod.create()
+                .matcher(MethodMatcher.create()
+                        .usingNumbers(223, 224)
+                        .modifiers(Modifier.STATIC)
+                        .returnType("java.lang.String")
+                        .paramCount(2)
+                        .paramTypes(null, CALENDAR_TYPE))
+        ).firstOrNull();
+        if (direct != null && direct.isMethod()) return direct.getMethodInstance(loader);
+
+        MethodDataList helpers = bridge.findMethod(FindMethod.create()
+                .matcher(MethodMatcher.create()
+                        .usingNumbers(223, 224)
+                        .modifiers(Modifier.STATIC)
+                        .returnType("int")
+                        .paramTypes("java.util.Locale", "boolean")));
+        if (helpers.size() != 1) return null;
+        List<MethodData> formatters = new ArrayList<>();
+        for (MethodData caller : helpers.get(0).getCallers()) {
+            List<String> types = caller.getParamTypeNames();
+            if (caller.isMethod() && Modifier.isStatic(caller.getModifiers())
+                    && "java.lang.String".equals(caller.getReturnTypeName())
+                    && types.size() == 2 && CALENDAR_TYPE.equals(types.get(1))) {
+                formatters.add(caller);
+            }
+        }
+        return formatters.size() == 1 ? formatters.get(0).getMethodInstance(loader) : null;
     }
 
     static String formatRelative(long millis) {
@@ -82,18 +123,7 @@ public class CustomTimeHook extends BaseFeature {
         try {
             Method timeMethod = engine.findMethodWithCache(
                     context, classLoader, "waex_time_to_seconds_method",
-                    (bridge, loader) -> {
-                        MethodData md = bridge.findMethod(FindMethod.create()
-                                .matcher(MethodMatcher.create()
-                                        .usingNumbers(223, 224)
-                                        .modifiers(Modifier.STATIC)
-                                        .returnType("java.lang.String")
-                                        .paramCount(2)
-                                        .paramTypes(null, "java.util.Calendar"))
-                        ).firstOrNull();
-                        return md != null && md.isMethod() ? md.getMethodInstance(loader) : null;
-                    }
-            );
+                    CustomTimeHook::findTimeFormatter);
 
             if (timeMethod != null) {
                 XposedBridge.hookMethod(timeMethod, new XC_MethodHook() {
