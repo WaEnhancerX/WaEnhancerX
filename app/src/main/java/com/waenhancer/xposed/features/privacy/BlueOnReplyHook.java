@@ -15,6 +15,9 @@ import androidx.annotation.NonNull;
 import com.waenhancer.xposed.core.BaseFeature;
 import com.waenhancer.xposed.core.devkit.DexSearchEngine;
 import com.waenhancer.xposed.core.db.HideSeenStore;
+import com.waenhancer.xposed.core.db.MessageStore;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import com.waenhancer.xposed.features.homescreen.MenuIconLoader;
 import com.waenhancer.xposed.utils.ActivityTracker;
 import com.waenhancer.xposed.utils.HookErrors;
@@ -61,6 +64,8 @@ public class BlueOnReplyHook extends BaseFeature {
     private static final String TAG = "[WAEX][BlueOnReply]";
     private static final String PREF_KEY = "blueonreply";
     private static final int MAX_MANUAL_READ_JOBS = 50;
+    private static final String SQL_QUOTED_ID = "SELECT q.key_id FROM message_quoted q "
+            + "JOIN message m ON m._id = q.message_row_id WHERE m.key_id = ? AND m.from_me = 1 LIMIT 1";
     // Bound retained constructor arguments and never route one chat's read receipts to another.
     private static final PendingReadReceiptStore<ReadJobRecipe> PENDING_JOBS =
             new PendingReadReceiptStore<>(128, MAX_MANUAL_READ_JOBS);
@@ -205,7 +210,11 @@ public class BlueOnReplyHook extends BaseFeature {
                         // Use the outgoing job's actual recipient, not the Activity currently
                         // in the foreground: a queued send may belong to another conversation.
                         String remoteJid = extractOutgoingJobJid(param.thisObject);
-                        if (remoteJid != null) SEND_EXECUTOR.execute(() -> sendPendingReadJobs(remoteJid));
+                        String sentId = extractOutgoingJobId(param.thisObject);
+                        if (remoteJid != null) SEND_EXECUTOR.execute(() -> {
+                            sendRepliedStatusReceipt(sentId);
+                            sendPendingReadJobs(remoteJid);
+                        });
                     }
                 });
             }
@@ -413,7 +422,11 @@ public class BlueOnReplyHook extends BaseFeature {
     }
 
     public static boolean sendCapturedStatusReceipt(Object statusItem) {
-        String id = findStatusId(statusItem, new IdentityHashMap<>(), 0);
+        return sendStatusReceipt(findStatusId(statusItem, new IdentityHashMap<>(), 0));
+    }
+
+    /** Sends the suppressed receipt that covers exactly this status message, if there is one. */
+    private static boolean sendStatusReceipt(String id) {
         ReadJobRecipe recipe;
         synchronized (PENDING_STATUS_RECEIPTS) {
             // Never substitute the most recently captured receipt when the active playback
@@ -619,6 +632,35 @@ public class BlueOnReplyHook extends BaseFeature {
                     ? ReceiptJidPolicy.canonical((String) value) : null;
         } catch (Throwable ignored) {
             return null;
+        }
+    }
+
+    private static String extractOutgoingJobId(Object job) {
+        try {
+            Object value = XposedHelpers.getObjectField(job, "id");
+            return value instanceof String ? (String) value : null;
+        } catch (Throwable ignored) {
+            HookErrors.swallowed("BlueOnReplyHook", ignored);
+            return null;
+        }
+    }
+
+    /**
+     * A reply to a status marks that one status as seen. The status is the message the reply
+     * quotes, as recorded in WhatsApp's database, so swiping on to another status before the
+     * send job runs cannot release the wrong one. Never call on the main thread.
+     */
+    private void sendRepliedStatusReceipt(String sentId) {
+        if (sentId == null) return;
+        synchronized (PENDING_STATUS_RECEIPTS) {
+            if (PENDING_STATUS_RECEIPTS.isEmpty()) return;
+        }
+        SQLiteDatabase database = MessageStore.Companion.getInstance(context).getDatabase();
+        if (database == null || !database.isOpen()) return;
+        try (Cursor cursor = database.rawQuery(SQL_QUOTED_ID, new String[]{sentId})) {
+            if (cursor.moveToFirst()) sendStatusReceipt(cursor.getString(0));
+        } catch (Throwable error) {
+            HookErrors.swallowed("BlueOnReplyHook", error);
         }
     }
 
