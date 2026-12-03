@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Enhances WhatsApp's native locked chats vault by:
  * 1. Suppressing notification previews/alerts for locked chats.
  * 2. Hiding locked contacts from appearing in contact pickers.
+ * 3. Keeping them out of the calls tab, status screens and missed call notifications.
  */
 public class LockedChatsEnhancerHook extends BaseFeature {
 
@@ -88,6 +89,8 @@ public class LockedChatsEnhancerHook extends BaseFeature {
         } catch (Throwable t) {
             XposedBridge.log(TAG + " Error hooking contact picker suppression: " + t.getMessage());
         }
+
+        new LockedChatSurfaces(context, classLoader, this::hiddenIds).install();
     }
 
     private void hookNotificationSuppression() {
@@ -282,6 +285,17 @@ public class LockedChatsEnhancerHook extends BaseFeature {
                 chatCacheInstance = param.thisObject;
             }
         });
+    }
+
+    /** What the other surfaces must hide right now: nothing while the feature is off. */
+    private Set<String> hiddenIds() {
+        if (!isFeatureEnabled()) return Collections.emptySet();
+        try {
+            return lockedIds();
+        } catch (IllegalAccessException error) {
+            HookErrors.swallowed("LockedChatsEnhancerHook", error);
+            return Collections.emptySet();
+        }
     }
 
     /** Locked identities from WhatsApp's database, else from the chat cache, else none. */
