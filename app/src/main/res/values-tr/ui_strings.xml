@@ -1100,4 +1100,59 @@ Değişiklikleri uygulamak için WhatsApp yeniden başlatılsın mı?"</string>
     <string name="waex_ui_suggested" formatted="false">"Önerilen"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"Seçmek için bir modele dokunun. Önerilen, siz başka bir tane seçinceye kadar kullanılır."</string>
     <string name="waex_ui_this_phone" formatted="false">"Bu telefon"</string>
+    <string name="waex_ui_port" formatted="false">"Liman"</string>
+    <string name="waex_ui_web_address" formatted="false">"Bu adresi bilgisayarınızda açın"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"Bu WhatsApp sürümünde gönderme yapılamıyor. Okumak işe yarar."</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"Sohbetlerinizi bir bilgisayardan Wi-Fi cihazınıza okuyun ve yazın, hesap değiştirin."</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"Hesap değiştirme"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"Tarayıcıda sohbetler"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"Ana Sayfa Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"Şu anda oturum açan tarayıcının kodu"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"%s tarafından istendi. 2 dakika geçerlidir. Eğer bu sen değilsen görmezden gel."</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX Web eşleştirme kodu: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"Sil"</string>
+    <string name="waex_ui_web_desc" formatted="false">"Sohbetlerinizi aynı Wi-Fi üzerindeki bir bilgisayardan okuyun ve yazın. Yeni bir tarayıcının, bu telefonun bildirimde gösterdiği bir koda ihtiyacı var. Web sayfasına şifre ekleyebilirsiniz."</string>
+    <string name="waex_ui_web_devices" formatted="false">"Oturum açılmış tarayıcılar"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"Koşuyorum. WAEX bu açıkken WhatsApp'yi uyanık tutar."</string>
+    <string name="waex_ui_web_last_error" formatted="false">"Son gönderme sorunu: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"Son kullanılan %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android, WhatsApp'nin Wi-Fi cihazınızdaki cihazlarla konuşmasını engeller, dolayısıyla bilgisayar bu sayfayı açamaz. WhatsApp için \"Yakındaki cihazlara\" (yerel ağ) izin verin."</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"WhatsApp izinlerini aç"</string>
+    <string name="waex_ui_web_merge" formatted="false">"Tüm WhatsApp hesaplarının gelen kutularını birleştir"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"WhatsApp'de (İşletme değil) birden fazla hesabı olan kişiler için. Web, tüm sohbetleri bir arada gösterir ve gönderilecek hesabı seçmenize olanak tanır; WhatsApp'de üç noktalı menüde \"Tüm hesaplar\" görüntülenir. Kullanılmayan hesaplar, en son kullanıldıkları sırada sahip oldukları şeyleri gösterir. Bunu değiştirdikten sonra WhatsApp'yi yeniden başlatın."</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"Hiçbir tarayıcıda oturum açılmadı."</string>
+    <string name="waex_ui_web_not_running" formatted="false">"Sayfa henüz çalışmıyor. WhatsApp'yi bir kez açın (bunu açtıktan sonra yeniden başlatın)."</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"Adresi görmek için telefonu Wi-Fi'ye bağlayın."</string>
+    <string name="waex_ui_web_password_off" formatted="false">"Şifre: yok. Yeni bir tarayıcının yalnızca koda ihtiyacı vardır."</string>
+    <string name="waex_ui_web_password_on" formatted="false">"Şifre: ayarlayın. Yeni bir tarayıcının koda ve şifreye ihtiyacı vardır."</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"Kaldır"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"Şifreyi ayarla"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"Bağlantı şifrelenmemiştir. Yalnızca güvendiğiniz bir Wi-Fi üzerinde kullanın. Kilitli sohbetler hiçbir zaman gösterilmez."</string>
+    <string name="waex_ui_web_restart" formatted="false">"Bunu değiştirdikten sonra WhatsApp'yi yeniden başlatın. Sayfanın çalışması için WhatsApp çalışıyor olmalıdır."</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX Web açık"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"Bu telefon tarafından yalnızca kendi Wi-Fi üzerinde sunulan bir WhatsApp Web alternatifi."</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"Bir tarayıcıdaki sohbetleriniz"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX Web: yeni tarayıcıda oturum açıldı"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"Oturumu kapat"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"Tüm tarayıcılardan oturumu kapat"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"WAEX Web'de sorulduğu gibi %s'ye geçmek için dokunun."</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"WhatsApp hesabını değiştir"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX Web: tarayıcıda sohbetler (deneysel)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API jetonları"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX Web bir ev bekliyor Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"Sayfa, ev ağlarınızdan birinde kendiliğinden açılır."</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"Ekle"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"%s'yi ev ağı olarak ekleyin"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"Her zaman izin ver"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"Konuma izin ver"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"Henüz ev ağı yok."</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"Ev ağları"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi adı"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"Wi-Fi kapalıyken WAEX'yi fark etmek için konum olarak \"Her zaman izin ver\"i seçin."</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"Android, Wi-Fi adını yalnızca konum iznine sahip uygulamalara gösterir. WAEX bunu yalnızca bu ad için kullanır."</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"Şimdi: %s, bir ev ağı. Sayfa açık."</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"Şimdi: Wi-Fi adı yok (Wi-Fi üzerinde değil, konum kapalı veya izin verilmiyor). Sayfa kapatıldı."</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"Şimdi: %s, ev ağı değil. Sayfa kapatıldı."</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"Yalnızca evde Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"Sayfa aşağıdaki ağlarda kendi kendine açılır ve diğer her yerde kapanır. Bunu açtıktan sonra WhatsApp'yi yeniden başlatın."</string>
 </resources>

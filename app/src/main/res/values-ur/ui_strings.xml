@@ -1100,4 +1100,59 @@
     <string name="waex_ui_suggested" formatted="false">"تجویز کردہ"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"کسی ماڈل کو منتخب کرنے کے لیے اسے تھپتھپائیں۔ تجویز کردہ ایک استعمال کیا جاتا ہے جب تک کہ آپ دوسرا منتخب نہ کریں۔"</string>
     <string name="waex_ui_this_phone" formatted="false">"یہ فون"</string>
+    <string name="waex_ui_port" formatted="false">"بندرگاہ"</string>
+    <string name="waex_ui_web_address" formatted="false">"اس ایڈریس کو اپنے کمپیوٹر پر کھولیں۔"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"بھیجنا اس WhatsApp ورژن پر دستیاب نہیں ہے۔ پڑھنا کام کرتا ہے۔"</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"اپنے Wi-Fi پر کمپیوٹر سے اپنی چیٹس پڑھیں اور لکھیں، اکاؤنٹس تبدیل کریں۔"</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"اکاؤنٹ سوئچنگ"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"براؤزر میں چیٹس"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"گھر Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"اس براؤزر کا کوڈ جو ابھی سائن ان ہو رہا ہے۔"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"%s کے ذریعہ طلب کیا گیا۔ 2 منٹ کے لیے درست۔ اگر یہ آپ نہیں تھے تو اسے نظر انداز کریں۔"</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX ویب جوڑا بنانے کا کوڈ: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"حذف کریں۔"</string>
+    <string name="waex_ui_web_desc" formatted="false">"اسی Wi-Fi پر کمپیوٹر سے اپنی چیٹس پڑھیں اور لکھیں۔ ایک نئے براؤزر کو ایک کوڈ کی ضرورت ہے جو یہ فون ایک اطلاع میں دکھاتا ہے۔ آپ ویب صفحہ پر پاس ورڈ شامل کر سکتے ہیں۔"</string>
+    <string name="waex_ui_web_devices" formatted="false">"سائن ان براؤزرز"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"چل رہا ہے۔ WAEX اس کے آن ہونے کے دوران WhatsApp کو بیدار رکھتا ہے۔"</string>
+    <string name="waex_ui_web_last_error" formatted="false">"آخری بار بھیجنے کا مسئلہ: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"آخری بار استعمال کیا گیا %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android WhatsApp کو آپ کے Wi-Fi پر موجود آلات سے بات کرنے سے روکتا ہے، لہذا کمپیوٹر اس صفحہ کو نہیں کھول سکتا۔ WhatsApp کیلئے \"قریبی آلات\" (مقامی نیٹ ورک) کی اجازت دیں۔"</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"WhatsApp اجازتیں کھولیں۔"</string>
+    <string name="waex_ui_web_merge" formatted="false">"تمام WhatsApp اکاؤنٹس کے ان باکسز کو ضم کریں۔"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"WhatsApp میں ایک سے زیادہ اکاؤنٹ والے لوگوں کے لیے (کاروبار نہیں)۔ ویب تمام چیٹس کو ایک ساتھ دکھاتا ہے اور آپ کو بھیجنے کے لیے اکاؤنٹ کا انتخاب کرنے دیتا ہے۔ WhatsApp میں تین ڈاٹ والے مینو کو \"تمام اکاؤنٹس\" ملتے ہیں۔ استعمال میں نہ آنے والے اکاؤنٹس ظاہر کرتے ہیں کہ آخری بار استعمال میں ان کے پاس کیا تھا۔ اسے تبدیل کرنے کے بعد WhatsApp کو دوبارہ شروع کریں۔"</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"کوئی براؤزر سائن ان نہیں ہے۔"</string>
+    <string name="waex_ui_web_not_running" formatted="false">"صفحہ ابھی تک نہیں چل رہا ہے۔ ایک بار WhatsApp کھولیں (اسے آن کرنے کے بعد دوبارہ شروع کریں)۔"</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"پتہ دیکھنے کے لیے فون کو Wi-Fi سے جوڑیں۔"</string>
+    <string name="waex_ui_web_password_off" formatted="false">"پاس ورڈ: کوئی نہیں۔ ایک نئے براؤزر کو صرف کوڈ کی ضرورت ہوتی ہے۔"</string>
+    <string name="waex_ui_web_password_on" formatted="false">"پاس ورڈ: سیٹ۔ ایک نئے براؤزر کو کوڈ اور پاس ورڈ کی ضرورت ہے۔"</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"ہٹا دیں۔"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"پاس ورڈ سیٹ کریں۔"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"کنکشن کو خفیہ نہیں کیا گیا ہے۔ اسے صرف اس Wi-Fi پر استعمال کریں جس پر آپ اعتماد کرتے ہیں۔ مقفل چیٹس کبھی نہیں دکھائے جاتے ہیں۔"</string>
+    <string name="waex_ui_web_restart" formatted="false">"اسے تبدیل کرنے کے بعد WhatsApp کو دوبارہ شروع کریں۔ صفحہ کے کام کرنے کے لیے WhatsApp کا چلنا ضروری ہے۔"</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX ویب آن ہے۔"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"اس فون کے ذریعہ پیش کردہ ایک WhatsApp ویب متبادل، صرف آپ کے اپنے Wi-Fi پر۔"</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"براؤزر میں آپ کی چیٹس"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX ویب: نیا براؤزر سائن ان ہوا۔"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"سائن آؤٹ کریں۔"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"تمام براؤزر سے سائن آؤٹ کریں۔"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"%s پر سوئچ کرنے کے لیے تھپتھپائیں، جیسا کہ WAEX ویب میں پوچھا گیا ہے۔"</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"WhatsApp اکاؤنٹ سوئچ کریں۔"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX ویب: براؤزر میں چیٹس (تجرباتی)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API ٹوکنز"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX ویب گھر کا انتظار کر رہا ہے Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"صفحہ آپ کے گھریلو نیٹ ورکس میں سے ایک پر خود ہی کھل جاتا ہے۔"</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"شامل کریں۔"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"%s کو ہوم نیٹ ورک کے طور پر شامل کریں۔"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"ہر وقت اجازت دیں۔"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"مقام کی اجازت دیں۔"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"ابھی تک کوئی ہوم نیٹ ورک نہیں ہے۔"</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"ہوم نیٹ ورکس"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi نام"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"Wi-Fi کو نوٹس کرنے کے لئے جب WAEX بند ہے، مقام کے لئے \"ہر وقت اجازت دیں\" کو منتخب کریں۔"</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"Android Wi-Fi نام صرف مقام کی اجازت والی ایپس کو دکھاتا ہے۔ WAEX اسے صرف اس نام کے لیے استعمال کرتا ہے۔"</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"اب: %s، ایک گھریلو نیٹ ورک۔ صفحہ کھلا ہے۔"</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"اب: کوئی Wi-Fi نام نہیں (Wi-Fi پر نہیں، مقام بند ہے یا اجازت نہیں ہے)۔ صفحہ بند ہے۔"</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"اب: %s، گھریلو نیٹ ورک نہیں۔ صفحہ بند ہے۔"</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"صرف گھر پر Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"صفحہ ذیل کے نیٹ ورکس پر خود ہی کھلتا ہے اور ہر جگہ بند ہوجاتا ہے۔ اسے آن کرنے کے بعد WhatsApp کو دوبارہ شروع کریں۔"</string>
 </resources>

@@ -1100,4 +1100,59 @@ Znova zaženite WhatsApp, da uporabite spremembe?"</string>
     <string name="waex_ui_suggested" formatted="false">"Predlagano"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"Tapnite model, da ga izberete. Predlagani se uporablja, dokler ne izberete drugega."</string>
     <string name="waex_ui_this_phone" formatted="false">"Ta telefon"</string>
+    <string name="waex_ui_port" formatted="false">"Pristanišče"</string>
+    <string name="waex_ui_web_address" formatted="false">"Odprite ta naslov v računalniku"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"Pošiljanje ni na voljo v tej različici WhatsApp. Branje dela."</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"Preberite in pišite svoje klepete iz računalnika na vašem Wi-Fi, zamenjajte račune."</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"Zamenjava računa"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"Klepeti v brskalniku"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"Domov Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"Koda za brskalnik, ki se zdaj vpisuje"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"Zahteval %s. Velja 2 minuti. Če to niste bili vi, ignorirajte."</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX Koda spletnega seznanjanja: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"Izbriši"</string>
+    <string name="waex_ui_web_desc" formatted="false">"Berite in pišite svoje klepete iz računalnika na istem Wi-Fi. Nov brskalnik potrebuje kodo, ki jo ta telefon prikaže v obvestilu. Na spletni strani lahko dodate geslo."</string>
+    <string name="waex_ui_web_devices" formatted="false">"Prijavljeni brskalniki"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"tek. WAEX ohranja WhatsApp buden, medtem ko je to vklopljeno."</string>
+    <string name="waex_ui_web_last_error" formatted="false">"Zadnja težava pri pošiljanju: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"Nazadnje uporabljeno %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android blokira WhatsApp pogovor z napravami na vašem Wi-Fi, zato računalnik ne more odpreti te strani. Dovoli »Naprave v bližini« (lokalno omrežje) za WhatsApp."</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"Odprite dovoljenja WhatsApp"</string>
+    <string name="waex_ui_web_merge" formatted="false">"Združite mape »Prejeto« vseh računov WhatsApp"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"Za ljudi z več kot enim računom v WhatsApp (ne Business). Splet prikazuje vse klepete skupaj in vam omogoča izbiro računa za pošiljanje; v WhatsApp meni s tremi pikami dobi \"Vsi računi\". Računi, ki niso v uporabi, prikazujejo, kaj so imeli ob zadnji uporabi. Po spremembi tega znova zaženite WhatsApp."</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"Noben brskalnik ni prijavljen."</string>
+    <string name="waex_ui_web_not_running" formatted="false">"Stran še ne deluje. Enkrat odprite WhatsApp (po vklopu ga znova zaženite)."</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"Za ogled naslova povežite telefon z Wi-Fi."</string>
+    <string name="waex_ui_web_password_off" formatted="false">"Geslo: brez. Nov brskalnik potrebuje le kodo."</string>
+    <string name="waex_ui_web_password_on" formatted="false">"Geslo: nastavljeno. Nov brskalnik potrebuje kodo in geslo."</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"Odstrani"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"Nastavite geslo"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"Povezava ni šifrirana. Uporabite ga samo na Wi-Fi, ki mu zaupate. Zaklenjeni klepeti niso nikoli prikazani."</string>
+    <string name="waex_ui_web_restart" formatted="false">"Po spremembi tega znova zaženite WhatsApp. WhatsApp mora delovati, da stran deluje."</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX Splet je vklopljen"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"WhatsApp Spletna alternativa, ki jo ponuja ta telefon, samo na vašem Wi-Fi."</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"Vaši klepeti v brskalniku"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX Splet: prijavljen nov brskalnik"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"Odjavite se"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"Odjavite se iz vseh brskalnikov"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"Tapnite, da preklopite na %s, kot je zahtevano v WAEX spletu."</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"Zamenjaj račun WhatsApp"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX Splet: klepeti v brskalniku (poskusno)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API žetonov"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX Splet čaka na dom Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"Stran se odpre sama v enem od domačih omrežij."</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"Dodaj"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"Dodajte %s kot domače omrežje"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"Dovolite ves čas"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"Dovoli lokacijo"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"Domačega omrežja še ni."</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"Domača omrežja"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi ime"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"Če želite opaziti Wi-Fi, ko je WAEX zaprt, za lokacijo izberite »Vedno dovoli«."</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"Android prikazuje ime Wi-Fi samo aplikacijam z dovoljenjem za lokacijo. WAEX ga uporablja samo za to ime."</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"Zdaj: %s, domače omrežje. Stran je odprta."</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"Zdaj: brez imena Wi-Fi (ni na Wi-Fi, lokacija je izklopljena ali ni dovoljena). Stran je zaprta."</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"Zdaj: %s, ni domače omrežje. Stran je zaprta."</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"Samo na domu Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"Stran se odpre sama v spodnjih omrežjih in zapre povsod drugje. Po vklopu znova zaženite WhatsApp."</string>
 </resources>

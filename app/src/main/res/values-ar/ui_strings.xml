@@ -1100,4 +1100,59 @@
     <string name="waex_ui_suggested" formatted="false">"مقترح"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"اضغط على نموذج لاختياره. يتم استخدام الخيار المقترح حتى تختار آخر."</string>
     <string name="waex_ui_this_phone" formatted="false">"هذا الهاتف"</string>
+    <string name="waex_ui_port" formatted="false">"ميناء"</string>
+    <string name="waex_ui_web_address" formatted="false">"افتح هذا العنوان على جهاز الكمبيوتر الخاص بك"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"الإرسال غير متاح في هذا الإصدار WhatsApp. أعمال القراءة."</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"اقرأ واكتب محادثاتك من جهاز كمبيوتر على Wi-Fi، وقم بالتبديل بين الحسابات."</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"تبديل الحساب"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"الدردشات في المتصفح"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"الصفحة الرئيسية Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"رمز المتصفح الذي يقوم بتسجيل الدخول الآن"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"تم السؤال بواسطة %s. صالحة لمدة دقيقتين. إذا لم يكن هذا أنت، تجاهله."</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX رمز إقران الويب: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"حذف"</string>
+    <string name="waex_ui_web_desc" formatted="false">"قراءة وكتابة محادثاتك من جهاز كمبيوتر على نفس Wi-Fi. يحتاج المتصفح الجديد إلى رمز يعرضه هذا الهاتف في الإشعار. يمكنك إضافة كلمة مرور على صفحة الويب."</string>
+    <string name="waex_ui_web_devices" formatted="false">"المتصفحات التي تم تسجيل الدخول إليها"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"الجري. WAEX يبقي WhatsApp مستيقظًا أثناء تشغيله."</string>
+    <string name="waex_ui_web_last_error" formatted="false">"مشكلة الإرسال الأخير: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"آخر استخدام %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android يحظر WhatsApp من التحدث إلى الأجهزة الموجودة على Wi-Fi، لذا لا يمكن للكمبيوتر فتح هذه الصفحة. السماح بـ \"الأجهزة القريبة\" (الشبكة المحلية) لـ WhatsApp."</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"افتح أذونات WhatsApp"</string>
+    <string name="waex_ui_web_merge" formatted="false">"دمج صناديق البريد الوارد لجميع حسابات WhatsApp"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"للأشخاص الذين لديهم أكثر من حساب واحد في WhatsApp (وليس الأعمال). يعرض الويب جميع الدردشات معًا ويتيح لك اختيار الحساب الذي تريد الإرسال منه؛ في WhatsApp، تحصل قائمة النقاط الثلاث على \"جميع الحسابات\". تُظهر الحسابات غير المستخدمة ما كان لديها عند آخر استخدام. أعد تشغيل WhatsApp بعد تغيير هذا."</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"لم يتم تسجيل الدخول إلى أي متصفح."</string>
+    <string name="waex_ui_web_not_running" formatted="false">"الصفحة لا تعمل بعد. افتح WhatsApp مرة واحدة (أعد تشغيله بعد تشغيله)."</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"قم بتوصيل الهاتف بـ Wi-Fi لرؤية العنوان."</string>
+    <string name="waex_ui_web_password_off" formatted="false">"كلمة المرور: لا يوجد. يحتاج المتصفح الجديد إلى الرمز فقط."</string>
+    <string name="waex_ui_web_password_on" formatted="false">"كلمة المرور: تعيين. يحتاج المتصفح الجديد إلى الرمز وكلمة المرور."</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"إزالة"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"تعيين كلمة المرور"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"الاتصال غير مشفر. استخدمه فقط على Wi-Fi الذي تثق به. لا يتم عرض الدردشات المقفلة أبدًا."</string>
+    <string name="waex_ui_web_restart" formatted="false">"أعد تشغيل WhatsApp بعد تغيير هذا. يجب تشغيل WhatsApp حتى تعمل الصفحة."</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX الويب قيد التشغيل"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"بديل الويب WhatsApp الذي يقدمه هذا الهاتف، فقط بمفردك Wi-Fi."</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"محادثاتك في المتصفح"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX الويب: تم تسجيل الدخول إلى متصفح جديد"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"تسجيل الخروج"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"تسجيل الخروج من جميع المتصفحات"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"انقر للتبديل إلى %s، كما هو مطلوب في WAEX الويب."</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"قم بتبديل حساب WhatsApp"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX الويب: المحادثات في المتصفح (تجريبية)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API الرموز المميزة"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX الويب ينتظر المنزل Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"تفتح الصفحة من تلقاء نفسها على إحدى شبكاتك المنزلية."</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"أضف"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"أضف %s كشبكة منزلية"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"السماح في كل وقت"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"السماح بالموقع"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"لا توجد شبكة منزلية حتى الآن."</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"الشبكات المنزلية"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi الاسم"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"لملاحظة Wi-Fi أثناء إغلاق WAEX، اختر \"السماح طوال الوقت\" للموقع."</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"يعرض Android اسم Wi-Fi فقط للتطبيقات التي لديها إذن تحديد الموقع. WAEX يستخدمه فقط لهذا الاسم."</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"الآن: %s، شبكة منزلية. الصفحة مفتوحة."</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"الآن: لا يوجد اسم Wi-Fi (ليس موجودًا في Wi-Fi، الموقع مغلق أو غير مسموح به). الصفحة مغلقة."</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"الآن: %s، ليست شبكة منزلية. الصفحة مغلقة."</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"فقط في المنزل Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"تفتح الصفحة من تلقاء نفسها على الشبكات أدناه وتغلق في أي مكان آخر. أعد تشغيل WhatsApp بعد تشغيله."</string>
 </resources>
