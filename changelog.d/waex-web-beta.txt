@@ -1,0 +1,5 @@
+[Added]
+- WAEX Web (beta): read and write your WhatsApp chats from a browser on your own Wi-Fi,
+  served by the phone itself. Send text, photos and videos, react, reply, delete, mark as
+  read, view statuses without a seen receipt, follow channels, switch accounts and play
+  WAEX call recordings. Signing in needs a code shown on the phone; API tokens allow scripts.
