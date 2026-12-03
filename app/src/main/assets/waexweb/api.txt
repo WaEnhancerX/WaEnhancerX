@@ -1,0 +1,119 @@
+WAEX Web API
+============
+
+Base address: http://<phone-ip>:<port>   (only reachable from the phone's own Wi-Fi)
+The connection is plain HTTP. Use it only on a network you trust.
+
+Signing in
+----------
+Scripts use an API token. Create one in the web page: Settings > API tokens.
+Send it with every request:
+
+    Authorization: Bearer waex_...
+
+A token can read chats and media and send messages. It cannot change the password,
+sign browsers out or create other tokens.
+
+Example:
+
+    curl -H "Authorization: Bearer waex_..." http://192.168.1.50:8377/api/chats
+
+Answers are JSON. Errors look like {"error":"code"} with an HTTP status of 4xx or 5xx.
+Times are milliseconds since 1970. A chat is named by its JID, for example
+421900123456@s.whatsapp.net or 1203630xxxxxxx@g.us. Write the @ as %40 in addresses.
+Locked and hidden chats are never returned.
+
+Reading
+-------
+GET /api/status
+    {"app":"waex-web","signedIn":true,"passwordSet":false,"canSend":true}
+
+GET /api/chats?q=<part of a name>
+    {"chats":[{"jid","name","group","ts","unread","archived",
+               "lastFromMe","lastType","lastText","lastStatus"}]}   newest first, up to 500
+
+GET /api/chats/<jid>/messages?limit=60
+    The latest messages, oldest first. Up to 200 per request.
+    Older page:  &beforeSort=<sort>&beforeId=<id>   (sort and id of the oldest message you have)
+    Newer only:  &after=<id>
+    {"messages":[{"id","sort","fromMe","ts","type","text","status","sender","quote",
+                  "media":{"mime","name","size","duration","w","h","voice","available"},
+                  "thumb","starred","reactions","myReaction"}],
+     "canSend":true,"canReact":true,"canReply":true}
+    type: 0 text, 1 photo, 2 audio, 3 video, 4 contact, 5 location, 9 document, 13 gif,
+          15 deleted, 16 live location, 20 sticker, 42 view once, 46 poll
+    status (your own messages): 0 waiting, 4 sent, 5 delivered, 13 read
+
+GET /api/search?q=<text>&limit=50
+    {"results":[{"id","sort","jid","chat","fromMe","ts","text"}]}
+
+GET /api/updates?rev=<rev>
+    Waits up to 25 seconds until something changes in WhatsApp, then answers
+    {"rev":123,"canSend":true}. Call it without rev first, then pass the last rev back.
+
+GET /api/media/<message id>     the file itself (supports Range)
+GET /api/thumb/<message id>     small JPEG preview
+GET /api/avatar/<jid>           profile picture, 404 when there is none
+
+Writing
+-------
+POST /api/chats/<jid>/send      body: {"text":"Hello"}  or  {"text":"Hello","replyTo":<message id>}
+    {"ok":true,"stored":true}   stored tells whether WhatsApp already saved the message.
+    At most 8000 characters and 30 messages per minute.
+    503 send_unavailable: this WhatsApp version is not supported for direct sending.
+    503 send_failed with "step": WhatsApp did not take the message; step names where it stopped.
+POST /api/chats/<jid>/media?type=<mime>   body: the raw file (photo or video, up to 100 MB)
+                                 header X-WAEX-Caption: optional caption, percent-encoded
+                                 answer: {"ok":true,"stored":true|false}; errors: media_type, too_large, media_unavailable
+
+POST /api/chats/<jid>/react     body: {"id":<message id>,"emoji":"👍"}
+    Puts your reaction on a message. An empty emoji removes it.
+    503 react_unavailable: reactions are not supported on this WhatsApp version.
+
+POST /api/chats/<jid>/delete    body: {"id":<message id>,"everyone":false}
+    Deletes a message the way WhatsApp's own dialog does: for this phone only, or with
+    "everyone":true for all (your own messages only). 503 delete_unavailable when not supported.
+
+POST /api/chats/<jid>/read      body: {}
+    Marks the chat as read on the phone, like opening it there. WhatsApp sends blue ticks
+    unless WAEX's "hide blue ticks" holds them back. 503 read_unavailable when not supported.
+
+Statuses
+--------
+GET /api/statuses
+    {"people":[{"jid","name","mine","unseen","ts","items":[{"id","type","ts","text","bg","fg",
+                "font","unseen","thumb","media":{"mime","w","h","duration","size","available"}}]}],
+     "available":true}
+    Statuses of the last 24 hours. Reading them here sends no "seen" receipt.
+GET /api/status-media/<id>      the status picture or video (supports Range)
+GET /api/status-thumb/<id>      small JPEG preview
+
+Call recordings
+---------------
+GET /api/recordings
+    {"recordings":[{"name","contact","jid","direction","startedAt","endedAt","size"}]}   newest first
+    Recordings WAEX made of this WhatsApp's calls. 503 recordings_unavailable when the WAEX app
+    cannot be reached.
+GET /api/recordings/<name>      the audio file (supports Range); add ?download=1 to save it
+
+POST /api/chats/<jid>/open      body: {"text":"Hello"}
+    Opens the chat on the phone with the text filled in, for sending by hand.
+
+Accounts (WhatsApp's own "add account")
+--------
+GET /api/accounts
+    {"accounts":[{"id":"main","name":"…","phone":"+…","active":true,"loggedOut":false}],"merged":false,"app":"com.whatsapp"}
+    With "Merge the inboxes" switched on in WAEX (WhatsApp only), GET /api/chats lists the chats of
+    every account; each chat then has "account" and "accountName".
+    Chats, messages, media, thumbnails and avatars of an account that is not in use are read with
+    ?account=<id> added to the URL. They show what WhatsApp had when that account was last in use.
+    Writing to them answers 409 account_inactive.
+
+POST /api/accounts/switch       body: {"id":"<account id>"}
+    Asks WhatsApp on the phone to switch to that account. WhatsApp restarts; /api/status shows
+    "account" with the id in use once it is back.
+
+Messages kept by WAEX's anti-revoke have "deletedAt" (when the sender deleted them).
+View once messages have "viewOnce": true; their media is served like any other while the file exists.
+
+POST requests need "Content-Type: application/json" and a Content-Length.

@@ -1100,4 +1100,59 @@ Reiniciar WhatsApp para aplicar as alterações?"</string>
     <string name="waex_ui_suggested" formatted="false">"Sugerido"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"Toque em um modelo para escolhê-lo. O sugerido é usado até você escolher outro."</string>
     <string name="waex_ui_this_phone" formatted="false">"Este telefone"</string>
+    <string name="waex_ui_port" formatted="false">"Porto"</string>
+    <string name="waex_ui_web_address" formatted="false">"Abra este endereço no seu computador"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"O envio não está disponível nesta versão WhatsApp. Ler funciona."</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"Leia e escreva seus bate-papos de um computador em seu Wi-Fi, troque de conta."</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"Troca de conta"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"Bate-papos em um navegador"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"Página inicial Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"Código para o navegador que está fazendo login agora"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"Solicitado por %s. Válido por 2 minutos. Se não foi você, ignore."</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX Código de emparelhamento da Web: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"Excluir"</string>
+    <string name="waex_ui_web_desc" formatted="false">"Leia e escreva seus bate-papos de um computador no mesmo Wi-Fi. Um novo navegador precisa de um código que este telefone mostra em uma notificação. Você pode adicionar uma senha na página da web."</string>
+    <string name="waex_ui_web_devices" formatted="false">"Navegadores conectados"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"Correndo. WAEX mantém WhatsApp acordado enquanto está ativado."</string>
+    <string name="waex_ui_web_last_error" formatted="false">"Último problema de envio: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"Último uso %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android impede que WhatsApp se comunique com dispositivos em seu Wi-Fi, portanto, um computador não pode abrir esta página. Permitir \"Dispositivos próximos\" (rede local) para WhatsApp."</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"Abra permissões WhatsApp"</string>
+    <string name="waex_ui_web_merge" formatted="false">"Mesclar as caixas de entrada de todas as contas WhatsApp"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"Para pessoas com mais de uma conta em WhatsApp (não Business). A web mostra todos os chats juntos e permite escolher a conta de onde enviar; em WhatsApp o menu de três pontos obtém \"Todas as contas\". As contas que não estão em uso mostram o que tinham quando foram usadas pela última vez. Reinicie WhatsApp após alterar isso."</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"Nenhum navegador está conectado."</string>
+    <string name="waex_ui_web_not_running" formatted="false">"A página ainda não está funcionando. Abra WhatsApp uma vez (reinicie-o após ligá-lo)."</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"Conecte o telefone a Wi-Fi para ver o endereço."</string>
+    <string name="waex_ui_web_password_off" formatted="false">"Senha: nenhuma. Um novo navegador precisa apenas do código."</string>
+    <string name="waex_ui_web_password_on" formatted="false">"Senha: definida. Um novo navegador precisa do código e da senha."</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"Remover"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"Definir senha"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"A conexão não é criptografada. Use-o apenas em um Wi-Fi em que você confia. Os bate-papos bloqueados nunca são mostrados."</string>
+    <string name="waex_ui_web_restart" formatted="false">"Reinicie WhatsApp após alterar isso. WhatsApp deve estar em execução para que a página funcione."</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX A Web está ativada"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"Uma alternativa da Web WhatsApp atendida por este telefone, apenas por conta própria Wi-Fi."</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"Seus bate-papos em um navegador"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX Web: novo navegador conectado"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"Sair"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"Sair de todos os navegadores"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"Toque para mudar para %s, conforme solicitado em WAEX Web."</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"Trocar conta WhatsApp"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX Web: bate-papos em um navegador (experimental)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API tokens"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX Web espera por uma página inicial Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"A página abre sozinha em uma de suas redes domésticas."</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"Adicionar"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"Adicione %s como rede doméstica"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"Permitir o tempo todo"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"Permitir localização"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"Ainda não há rede doméstica."</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"Redes domésticas"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi nome"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"Para observar o Wi-Fi enquanto WAEX está fechado, escolha \"Permitir o tempo todo\" para localização."</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"Android mostra o nome Wi-Fi apenas para aplicativos com permissão de localização. WAEX usa-o apenas para este nome."</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"Agora: %s, uma rede doméstica. A página está aberta."</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"Agora: sem nome Wi-Fi (não em Wi-Fi, localização desativada ou não permitida). A página está fechada."</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"Agora: %s, não uma rede doméstica. A página está fechada."</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"Somente em casa Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"A página abre sozinha nas redes abaixo e fecha em todos os outros lugares. Reinicie WhatsApp após ligá-lo."</string>
 </resources>

@@ -1100,4 +1100,59 @@ Mulai ulang WhatsApp untuk menerapkan perubahan?"</string>
     <string name="waex_ui_suggested" formatted="false">"Disarankan"</string>
     <string name="waex_ui_tap_a_model_to_choose_it_the_suggested" formatted="false">"Ketuk model untuk memilihnya. Yang disarankan digunakan sampai Anda memilih yang lain."</string>
     <string name="waex_ui_this_phone" formatted="false">"Telepon ini"</string>
+    <string name="waex_ui_port" formatted="false">"Pelabuhan"</string>
+    <string name="waex_ui_web_address" formatted="false">"Buka alamat ini di komputer Anda"</string>
+    <string name="waex_ui_web_cannot_send" formatted="false">"Pengiriman tidak tersedia pada versi WhatsApp ini. Membaca berhasil."</string>
+    <string name="waex_ui_web_card_desc" formatted="false">"Baca dan tulis obrolan Anda dari komputer di Wi-Fi Anda, ganti akun."</string>
+    <string name="waex_ui_web_chip_accounts" formatted="false">"Peralihan akun"</string>
+    <string name="waex_ui_web_chip_browser" formatted="false">"Obrolan di browser"</string>
+    <string name="waex_ui_web_chip_wifi" formatted="false">"Beranda Wi-Fi"</string>
+    <string name="waex_ui_web_code_now" formatted="false">"Kode untuk browser yang sedang masuk sekarang"</string>
+    <string name="waex_ui_web_code_text" formatted="false">"Diminta oleh %s. Berlaku selama 2 menit. Jika ini bukan Anda, abaikan saja."</string>
+    <string name="waex_ui_web_code_title" formatted="false">"WAEX Kode pemasangan web: %s"</string>
+    <string name="waex_ui_web_delete" formatted="false">"Hapus"</string>
+    <string name="waex_ui_web_desc" formatted="false">"Baca dan tulis obrolan Anda dari komputer di Wi-Fi yang sama. Browser baru memerlukan kode yang ditampilkan ponsel ini dalam notifikasi. Anda dapat menambahkan kata sandi di halaman web."</string>
+    <string name="waex_ui_web_devices" formatted="false">"Browser yang masuk"</string>
+    <string name="waex_ui_web_is_running" formatted="false">"Berlari. WAEX membuat WhatsApp tetap aktif saat ini aktif."</string>
+    <string name="waex_ui_web_last_error" formatted="false">"Masalah pengiriman terakhir: %s"</string>
+    <string name="waex_ui_web_last_used" formatted="false">"Terakhir digunakan %s"</string>
+    <string name="waex_ui_web_local_network" formatted="false">"Android memblokir WhatsApp agar tidak dapat berbicara dengan perangkat di Wi-Fi Anda, sehingga komputer tidak dapat membuka halaman ini. Izinkan \"Perangkat terdekat\" (jaringan lokal) untuk WhatsApp."</string>
+    <string name="waex_ui_web_local_network_open" formatted="false">"Buka izin WhatsApp"</string>
+    <string name="waex_ui_web_merge" formatted="false">"Gabungkan kotak masuk semua akun WhatsApp"</string>
+    <string name="waex_ui_web_merge_desc" formatted="false">"Bagi yang mempunyai lebih dari satu akun di WhatsApp (bukan Bisnis). Web menampilkan semua obrolan secara bersamaan dan memungkinkan Anda memilih akun yang akan digunakan untuk mengirim; di WhatsApp menu tiga titik menampilkan \"Semua akun\". Akun yang tidak digunakan menunjukkan apa yang dimilikinya saat terakhir kali digunakan. Mulai ulang WhatsApp setelah mengubahnya."</string>
+    <string name="waex_ui_web_no_devices" formatted="false">"Tidak ada browser yang masuk."</string>
+    <string name="waex_ui_web_not_running" formatted="false">"Halaman ini belum berjalan. Buka WhatsApp sekali (mulai ulang setelah mengaktifkannya)."</string>
+    <string name="waex_ui_web_no_wifi" formatted="false">"Hubungkan telepon ke Wi-Fi untuk melihat alamatnya."</string>
+    <string name="waex_ui_web_password_off" formatted="false">"Kata sandi: tidak ada. Browser baru hanya membutuhkan kode."</string>
+    <string name="waex_ui_web_password_on" formatted="false">"Kata sandi: set. Browser baru memerlukan kode dan kata sandi."</string>
+    <string name="waex_ui_web_password_remove" formatted="false">"Hapus"</string>
+    <string name="waex_ui_web_password_save" formatted="false">"Tetapkan kata sandi"</string>
+    <string name="waex_ui_web_plain_http" formatted="false">"Koneksi tidak dienkripsi. Gunakan hanya di Wi-Fi yang Anda percayai. Obrolan yang terkunci tidak pernah ditampilkan."</string>
+    <string name="waex_ui_web_restart" formatted="false">"Mulai ulang WhatsApp setelah mengubahnya. WhatsApp harus dijalankan agar halaman dapat berfungsi."</string>
+    <string name="waex_ui_web_running" formatted="false">"WAEX Web aktif"</string>
+    <string name="waex_ui_web_screen_subtitle" formatted="false">"Alternatif web WhatsApp yang dilayani oleh ponsel ini, hanya di Wi-Fi Anda sendiri."</string>
+    <string name="waex_ui_web_screen_title" formatted="false">"Obrolan Anda di browser"</string>
+    <string name="waex_ui_web_signed_in_title" formatted="false">"WAEX Web: browser baru masuk"</string>
+    <string name="waex_ui_web_sign_out" formatted="false">"Keluar"</string>
+    <string name="waex_ui_web_sign_out_all" formatted="false">"Keluar dari semua browser"</string>
+    <string name="waex_ui_web_switch_text" formatted="false">"Ketuk untuk beralih ke %s, seperti yang diminta di WAEX Web."</string>
+    <string name="waex_ui_web_switch_title" formatted="false">"Ganti akun WhatsApp"</string>
+    <string name="waex_ui_web_title" formatted="false">"WAEX Web: obrolan di browser (eksperimental)"</string>
+    <string name="waex_ui_web_tokens" formatted="false">"API token"</string>
+    <string name="waex_ui_web_waiting" formatted="false">"WAEX Web menunggu rumah Wi-Fi"</string>
+    <string name="waex_ui_web_waiting_desc" formatted="false">"Halaman tersebut terbuka dengan sendirinya di salah satu jaringan rumah Anda."</string>
+    <string name="waex_ui_web_wifi_add" formatted="false">"Tambahkan"</string>
+    <string name="waex_ui_web_wifi_add_current" formatted="false">"Tambahkan %s sebagai jaringan rumah"</string>
+    <string name="waex_ui_web_wifi_allow_always" formatted="false">"Izinkan sepanjang waktu"</string>
+    <string name="waex_ui_web_wifi_allow_location" formatted="false">"Izinkan lokasi"</string>
+    <string name="waex_ui_web_wifi_empty" formatted="false">"Belum ada jaringan rumah."</string>
+    <string name="waex_ui_web_wifi_list" formatted="false">"Jaringan rumah"</string>
+    <string name="waex_ui_web_wifi_name_hint" formatted="false">"Wi-Fi nama"</string>
+    <string name="waex_ui_web_wifi_need_background" formatted="false">"Untuk melihat Wi-Fi saat WAEX ditutup, pilih \"Izinkan sepanjang waktu\" untuk lokasi."</string>
+    <string name="waex_ui_web_wifi_need_location" formatted="false">"Android menampilkan nama Wi-Fi hanya untuk aplikasi dengan izin lokasi. WAEX hanya menggunakannya untuk nama ini."</string>
+    <string name="waex_ui_web_wifi_now_home" formatted="false">"Sekarang: %s, jaringan rumah. Halamannya terbuka."</string>
+    <string name="waex_ui_web_wifi_now_none" formatted="false">"Sekarang: tidak ada nama Wi-Fi (tidak aktif Wi-Fi, lokasi tidak aktif atau tidak diperbolehkan). Halaman ditutup."</string>
+    <string name="waex_ui_web_wifi_now_other" formatted="false">"Sekarang: %s, bukan jaringan rumah. Halaman ditutup."</string>
+    <string name="waex_ui_web_wifi_only" formatted="false">"Hanya di rumah Wi-Fi"</string>
+    <string name="waex_ui_web_wifi_only_desc" formatted="false">"Halaman terbuka dengan sendirinya di jaringan di bawah dan ditutup di jaringan lain. Mulai ulang WhatsApp setelah mengaktifkannya."</string>
 </resources>

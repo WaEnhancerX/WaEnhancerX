@@ -72,6 +72,11 @@ public final class WaexPreferenceManager implements CustomAbPropsStore {
         }
     }
 
+    /** The target edited in "Per Target App" mode, or null when one setting applies to all. */
+    public String getEditedTargetPackage() {
+        return PER_TARGET_MODE.equals(rawString(MODE_KEY, "Universal")) ? targetPackage : null;
+    }
+
     /** Changes when the active target changes; preference screens use it to refresh controls only. */
     public int getTargetEpoch() { return targetEpoch; }
 
