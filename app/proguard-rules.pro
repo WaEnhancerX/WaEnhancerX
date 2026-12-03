@@ -68,6 +68,17 @@
 -dontwarn org.commonmark.**
 -dontwarn io.noties.markwon.**
 
+# 9b. BouncyCastle (keybox attestation parsing in :licensing)
+# bcprov/bcpkix resolve algorithms, ASN.1 types and JCA builders by internal
+# reflection and name lookups. Under R8 full-mode optimization those classes get
+# renamed or stripped, so PEM/certificate parsing and signing throw and are
+# swallowed — the keybox feature then silently does nothing in minified release
+# builds while working in debug. Keep the library intact and suppress its warnings.
+-keep class org.bouncycastle.** { *; }
+-keepnames class org.bouncycastle.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**
+
 # 10. Xposed Framework Entrypoints & Module Status Sentinel (CRITICAL)
 -keep public class * implements de.robv.android.xposed.IXposedHookLoadPackage { *; }
 -keep public class * implements de.robv.android.xposed.IXposedHookZygoteInit { *; }

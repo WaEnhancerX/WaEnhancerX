@@ -518,7 +518,7 @@ fun HookingModeHelpScreen() {
                     )
                     HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
                     ComparisonTableRow(
-                        label = "Bootloader Spoofing & Integrity",
+                        label = "Keybox & Integrity",
                         light = "Startup",
                         balanced = "Startup",
                         max = "Startup"

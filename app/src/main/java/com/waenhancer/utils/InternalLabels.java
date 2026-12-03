@@ -84,7 +84,7 @@ public final class InternalLabels {
             case "Status Splitter": return UiText.get(R.string.waex_ui_status_splitter, "Status Splitter");
             case "File Size Spoofer": return UiText.get(R.string.feat_file_size_spoofer_title, "File Size Spoofer");
             case "Unlock WA Plus": return UiText.get(R.string.feat_unlock_premium_customization_title, "Unlock WA Plus");
-            case "Bootloader Spoofing & Integrity": return UiText.get(R.string.waex_ui_bootloader_spoofing_integrity, "Bootloader Spoofing & Integrity");
+            case "Bootloader Spoofing & Integrity": return UiText.get(R.string.waex_ui_bootloader_spoofing_integrity, "Keybox & Integrity");
             case "Chat Limits Bypass": return UiText.get(R.string.waex_ui_chat_limits_bypass, "Chat Limits Bypass");
             case "Double Tap Reaction": return UiText.get(R.string.waex_ui_double_tap_reaction, "Double Tap Reaction");
             case "MinorFixes": return UiText.get(R.string.waex_ui_minorfixes, "MinorFixes");

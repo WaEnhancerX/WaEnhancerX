@@ -121,7 +121,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Blue On Reply"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Blue on Reply"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Blue ticks sent"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Bootloader Spoofing &amp; Integrity"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox &amp; Integrity"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Both (Info Screen &amp; 3-Dot Menu)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Bottom Margin"</string>
     <string name="waex_ui_brightness" formatted="false">"Brightness"</string>
@@ -269,7 +269,7 @@
     <string name="waex_ui_edit_filter" formatted="false">"Edit Filter"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"Edited Message History"</string>
     <string name="waex_ui_enable" formatted="false">"Enable"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Enable Bootloader Spoofer"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Enable keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Enable Custom Versions"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Enable Floating Bottom Bar"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Enable Per-Contact Privacy"</string>
@@ -681,7 +681,7 @@
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Simulates immediate line busy tone"</string>
     <string name="waex_ui_slide_down" formatted="false">"Slide Down"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Solid themed floating pill with sleek outline"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Spoof the locked and verified boot state used by WhatsApp integrity checks"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Apply a keybox so WhatsApp integrity checks see a verified device"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Spoofer Runtime"</string>
     <string name="waex_ui_stable" formatted="false">"Stable"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Standard Mic"</string>

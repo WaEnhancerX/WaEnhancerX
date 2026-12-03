@@ -171,7 +171,7 @@ fun BootloaderSpooferScreen() {
     Scaffold(
         topBar = {
             WaexTopBar(
-                UiText.get(R.string.feat_bootloader_spoofer_title, "Bootloader Spoofer"),
+                UiText.get(R.string.feat_bootloader_spoofer_title, "Keybox"),
                 onBackClick = { nav.popBack() }
             )
         },
@@ -265,8 +265,8 @@ fun BootloaderSpooferScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SettingRow(
-                        UiText.get(R.string.waex_ui_enable_bootloader_spoofer, "Enable Bootloader Spoofer"),
-                        UiText.get(R.string.waex_ui_spoof_the_locked_and_verified_boot_sta, "Spoof the locked and verified boot state used by WhatsApp integrity checks"),
+                        UiText.get(R.string.waex_ui_enable_bootloader_spoofer, "Enable keybox"),
+                        UiText.get(R.string.waex_ui_spoof_the_locked_and_verified_boot_sta, "Apply a keybox so WhatsApp integrity checks see a verified device"),
                         enabled,
                         modifier = Modifier.padding(14.dp)
                     ) {
