@@ -699,6 +699,11 @@ public final class FeatureRegistry {
         if (current != null) lazyHooks.onActivityResumed(current);
     }
 
+    /** Further Meta AI surfaces: search, voice, image generation and their entry points. */
+    private static final int[] META_AI_SURFACE_GATES = {
+            7413, 10034, 11827, 12048, 12595, 12597, 13054, 14210, 16358, 17382
+    };
+
     private void applyUiPreHooks() {
         // This prop bridge must run before the deferred NewSettingsStyleHook installs.
         boolean newSettingsEnabled = prefs.getBoolean("novaconfig", false);
@@ -714,6 +719,9 @@ public final class FeatureRegistry {
         PropsOverrideHook.setBooleanOverride(6251, metaAiFullyDisabled, false);
         PropsOverrideHook.setBooleanOverride(8026, metaAiFullyDisabled, false);
         PropsOverrideHook.setBooleanOverride(14886, metaAiFullyDisabled, false);
+        for (int gate : META_AI_SURFACE_GATES) {
+            PropsOverrideHook.setBooleanOverride(gate, metaAiFullyDisabled, false);
+        }
         MediaQualityBypassHook.configurePropertyOverrides(
                 prefs.getBoolean("imagequality", false));
         for (FeatureEntry entry : features) {
