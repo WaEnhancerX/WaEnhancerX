@@ -1,8 +1,30 @@
 {
   "schema": 1,
   "channel": "nightly",
-  "updated_at": "2026-11-28T16:01:37Z",
+  "updated_at": "2026-12-03T14:50:08Z",
   "releases": [
+    {
+      "tag": "2.1.0-nightly.11",
+      "version_name": "2.1.0-nightly.11",
+      "version_code": 20100011,
+      "published_at": "2026-12-03T14:49:52Z",
+      "html_url": "https://github.com/WaEnhancerX/WaEnhancerX/releases/tag/2.1.0-nightly.11",
+      "assets": [
+        {
+          "name": "WaEnhancerX-v2.1.0-nightly.11_debug.apk",
+          "url": "https://github.com/WaEnhancerX/WaEnhancerX/releases/download/2.1.0-nightly.11/WaEnhancerX-v2.1.0-nightly.11_debug.apk",
+          "size": 8043565,
+          "sha256": "2577ec324e0209edde84d6c8be6c284dcf2c2f8b6c4b70c15cbffc1448e507c4"
+        },
+        {
+          "name": "WaEnhancerX-v2.1.0-nightly.11_release.apk",
+          "url": "https://github.com/WaEnhancerX/WaEnhancerX/releases/download/2.1.0-nightly.11/WaEnhancerX-v2.1.0-nightly.11_release.apk",
+          "size": 8140469,
+          "sha256": "20cbca7d4f290ee2ba927dd5f839f7c24b91d26d2c4dbf9e0256e04d88007345"
+        }
+      ],
+      "notes": "[Fixes]\n- Confirm deletion of saved diagnostic data before showing success, and show a retry message when deletion could not be confirmed.\n- Avoid duplicate hook-report requests when dashboard refreshes overlap.\n- Recheck locked contacts when picker lists are reused, including when their size stays the same or a row changes identity.\n- Cancel preview downloads and discard late media results after closing or replacing the preview.\n- Keep temporary files and playback resources owned by the preview that created them.\n- Complete Slovenian labels for current settings, diagnostics and issue reporting while preserving existing translations.\n- Complete the remaining translatable Slovenian UI labels, preserving formatting and official-installation warnings.\n- Complete Slovenian cardinal plural forms for deleted recordings and prevent resource coverage regressions.\n\n[Improvements]\n- Bound pending preview work and coalesce progress updates.\n- Use short-lived unstable provider clients for hook-to-manager IPC without automatically retrying operations after Binder failures.\n\nBuilt from commit ce3692bc6923ed70c1f6ea18ff9696b4964f81f3"
+    },
     {
       "tag": "2.1.0-nightly.10",
       "version_name": "2.1.0-nightly.10",
