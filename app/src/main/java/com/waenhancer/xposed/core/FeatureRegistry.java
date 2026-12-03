@@ -674,7 +674,7 @@ public final class FeatureRegistry {
                 }
             }
         } finally {
-            if (showProgress) FeatureLoadingNotifier.finish(reportingContext);
+            FeatureLoadingNotifier.finish(reportingContext);
         }
         // DexKit's native index is only required while a feature is resolving its targets.
         // Lazy features reopen it on their first matching screen and close it again afterwards.
