@@ -9,15 +9,8 @@ The containers are synthetic byte layouts; playback of real recordings is a devi
 
 Needs JDK 17+, Maven, a Kotlin compiler and network for the first dependency download.
 """
-import argparse
-import hashlib
-import json
-import os
+import argparse, hashlib, json, os, re, shutil, subprocess, zipfile
 from pathlib import Path
-import re
-import shutil
-import subprocess
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CALLS = Path('app/src/main/java/com/waenhancer/calls')

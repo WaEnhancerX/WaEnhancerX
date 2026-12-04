@@ -26,10 +26,7 @@ data class CallRecordingRecord @JvmOverloads constructor(
     val bootId: String? = null,
     /** `elapsedRealtime` from which the file is final: its writer finished, or died and settled. */
     val writerDoneAt: Long? = null
-) {
-    /** The "Recovered" label: a recovered call whose audio plays. A failed recovery keeps [recovered] but shows no label. */
-    val showsRecovered: Boolean get() = recovered && status == "completed"
-}
+)
 
 /** Durable index with one row per recording; audio files are never the source of call identity. */
 class CallRecordingStore private constructor(context: Context, private val bootId: () -> String?) : SQLiteOpenHelper(

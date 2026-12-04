@@ -22,6 +22,7 @@ public final class CallRecordingWriters {
     private final Map<String, Link> links = new HashMap<>();
     private final Map<String, Long> proofs = new HashMap<>();
     private final Map<String, Long> wakes = new HashMap<>();
+    private final Map<String, Integer> failedWakes = new HashMap<>();
     private final DeathListener listener;
 
     public CallRecordingWriters(DeathListener listener) {
@@ -82,6 +83,7 @@ public final class CallRecordingWriters {
     /** The writer finished; its later death means nothing. */
     public synchronized void forget(String recordingId) {
         wakes.remove(recordingId);
+        failedWakes.remove(recordingId);
         Link link = links.remove(recordingId);
         if (link != null) unlink(link);
     }
@@ -95,6 +97,12 @@ public final class CallRecordingWriters {
     /** The wake-up for {@code recordingId} ran. */
     public synchronized void woke(String recordingId) {
         wakes.remove(recordingId);
+    }
+
+    /** Counts wake-ups of {@code recordingId} that failed in a row: the new count, or 0 after one that did not fail. */
+    public synchronized int failedWake(String recordingId, boolean failed) {
+        if (!failed) failedWakes.remove(recordingId);
+        return failed ? failedWakes.merge(recordingId, 1, Integer::sum) : 0;
     }
 
     /** Holds proof, as the {@code elapsedRealtime} from which the file is final, until the row stores it. The first proof stays. */

@@ -129,7 +129,6 @@ data class RecordedCallItem(
     val contactJid: String?,
     val direction: String,
     val targetPackage: String,
-    val recovered: Boolean = false,
     val recordingId: String? = null
 )
 
@@ -313,7 +312,7 @@ fun CallsHubScreen() {
                     contactJid = record?.contactJid,
                     direction = record?.direction ?: "unknown",
                     targetPackage = record?.targetPackage ?: "unknown",
-                    recovered = record?.showsRecovered ?: false, recordingId = record?.recordingId
+                    recordingId = record?.recordingId
                 )
             )
         }
@@ -1240,21 +1239,6 @@ fun CallsHubScreen() {
                                                         fontWeight = FontWeight.Medium,
                                                         maxLines = 1
                                                     )
-                                                    if (item.recovered) {
-                                                        Text(
-                                                            text = "·",
-                                                            style = typography.bodySm,
-                                                            color = colors.outlineVariant
-                                                        )
-                                                        Text(
-                                                            text = UiText.get(R.string.waex_ui_recording_recovered, "Recovered"),
-                                                            style = typography.bodySm,
-                                                            color = colors.primary,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Medium,
-                                                            maxLines = 1
-                                                        )
-                                                    }
                                                 }
                                             }
 

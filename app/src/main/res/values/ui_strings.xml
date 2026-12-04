@@ -585,7 +585,6 @@
     <string name="waex_ui_record_whatsapp_calls" formatted="false">"Record WhatsApp Calls"</string>
     <string name="waex_ui_recording_configuration" formatted="false">"RECORDING CONFIGURATION"</string>
     <string name="waex_ui_recording_deleted" formatted="false">"Recording deleted"</string>
-    <string name="waex_ui_recording_recovered" formatted="false">"Recovered"</string>
     <string name="waex_ui_refined_pro" formatted="false">"Refined (Pro)"</string>
     <string name="waex_ui_refresh_diagnostics" formatted="false">"Refresh diagnostics"</string>
     <string name="waex_ui_refresh_failed_1_s">"Refresh failed: %1$s"</string>

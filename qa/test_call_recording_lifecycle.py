@@ -50,12 +50,9 @@ STUBS = {
         }
       }
     }''',
-    'android/content/ContentProviderClient.java': '''package android.content; import android.os.*;
-    public class ContentProviderClient implements AutoCloseable {private final Context.ContentResolver resolver;
-      public ContentProviderClient(Context.ContentResolver r){resolver=r;}
-      public Bundle call(String method,String argument,Bundle request) throws RemoteException {return resolver.call(null,method,argument,request);}
-      public void close(){}
-    }''',
+    'android/content/ContentProviderClient.java': '''package android.content; import android.os.*; public class ContentProviderClient implements AutoCloseable {
+      private final Context.ContentResolver resolver; public ContentProviderClient(Context.ContentResolver r){resolver=r;} public void close(){}
+      public Bundle call(String method,String argument,Bundle request) throws RemoteException {return resolver.call(null,method,argument,request);}}''',
     'android/media/MediaRecorder.java': '''package android.media; import android.content.Context; import java.io.*; import java.util.*; import java.util.concurrent.*;
     public class MediaRecorder {
       public static final List<MediaRecorder> instances=new CopyOnWriteArrayList<>();

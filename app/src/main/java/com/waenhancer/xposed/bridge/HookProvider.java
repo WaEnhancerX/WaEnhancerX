@@ -208,8 +208,11 @@ public class HookProvider extends ContentProvider {
                 String recordingId = extras == null ? null : extras.getString("recording_id");
                 IBinder writer = extras == null ? null : extras.getBinder("writer");
                 String app = targetPackageForCaller(context, callerUid);
-                Bundle result = writeResult(recordingId != null && writer != null && app != null
-                        && CallRecordingFinalizer.get(context).watch(recordingId, writer, app));
+                if (recordingId == null || writer == null || app == null) return writeResult(false);
+                // WRITER_ALIVE: now watched; ERROR: ask again later; any other outcome is final for this writer.
+                CallRecordingFinalizer.Outcome outcome = CallRecordingFinalizer.get(context).watch(recordingId, writer, app);
+                Bundle result = writeResult(outcome == CallRecordingFinalizer.Outcome.WRITER_ALIVE);
+                result.putString("outcome", outcome.name());
                 result.putBinder("provider", PROCESS_TOKEN);
                 return result;
             }

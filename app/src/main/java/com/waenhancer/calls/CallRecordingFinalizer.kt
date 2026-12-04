@@ -15,8 +15,8 @@ import java.util.concurrent.TimeUnit
  * gone: a finish after a stop, release and close that all worked ([finishCall]), a token death
  * [SETTLE_AFTER_DEATH_MS] ago ([writerDied]), or another boot. Proof that fails to store is held
  * in memory and stored by the next call. A sweep that waits on a stored deadline asks [wake] to
- * run [finishDeadWriter] then. `completed` needs a playable file ([RecordingMedia]); only a file
- * proven to hold no audio is deleted. Every change names the exact row it read.
+ * run [finishDeadWriter] then. `completed` needs a playable file ([RecordingMedia]); only a
+ * zero-byte file is deleted. Every change names the exact row it read.
  */
 class CallRecordingFinalizer(
     private val store: CallRecordingStore,
@@ -29,11 +29,12 @@ class CallRecordingFinalizer(
     enum class Outcome {
         COMPLETED, // The file holds audio; the row is now `completed`.
         FAILED_KEPT, // The file is not proven to hold audio; it stays on disk, the row is now `failed`.
-        DISCARDED, // The file held no audio and was deleted; the row is now `failed`.
+        DISCARDED, // The file had zero bytes and was deleted; the row is now `failed`.
         MISSING, // No file exists for the row; the row is now `failed`.
-        WRITER_ALIVE, // The writer is not proven gone, or its file is still settling; nothing changed.
-        NOT_RECORDING, // No row in `recording` state for this recording; nothing changed.
-        ERROR // The row could not be updated; row and file are as they were. A later sweep retries.
+        WRITER_ALIVE, // The writer is not proven gone, or its file is still settling; nothing changed. From [watch]: now watched.
+        NOT_RECORDING, // No row in `recording` state for this recording; nothing changed. Final.
+        NOT_OWNED, // The row is not the caller's app, call or boot; nothing changed. Final for this caller.
+        ERROR // Nothing changed: the index failed or this boot could not be read. Ask again later.
     }
 
     /** [path]: the file the row points to after this step, if it still exists; [deleted]: files deleted. */
@@ -76,7 +77,10 @@ class CallRecordingFinalizer(
     fun finishCall(callId: String, recordingId: String?, endedAt: Long, closed: Boolean, targetPackage: String? = null): Result = synchronized(LOCK) {
         storeHeldProofs()
         val row = if (recordingId != null) store.findRecording(recordingId) else store.findLegacy(callId, targetPackage)
-        if (row == null || row.status != STATUS_RECORDING || row.callId != callId || !owned(row, targetPackage, callId)) return@synchronized notRecording(callId)
+        if (row == null) return@synchronized notRecording(callId)
+        val owned = owned(row, targetPackage, callId) ?: return@synchronized error(row)
+        if (!owned) return@synchronized Result(callId, Outcome.NOT_OWNED, null, emptyList(), false)
+        if (row.status != STATUS_RECORDING || row.callId != callId) return@synchronized notRecording(callId)
         if (!closed) return@synchronized Result(callId, Outcome.WRITER_ALIVE, row.recordingPath, emptyList(), false)
         guarded(row) {
             // Stored first: if the steps below fail, the next sweep can finish the row at once. A legacy row has no id to hold proof under.
@@ -92,22 +96,33 @@ class CallRecordingFinalizer(
         storeProof(recordingId, uptime() + SETTLE_AFTER_DEATH_MS)
     }
 
-    /** A provider that restarted watches a writer again. True when the recording still waits for proof; [targetPackage] as in [finishCall]. */
+    /** A provider that restarted watches a writer again: WRITER_ALIVE when now watched; [targetPackage] as in [finishCall]. */
     @JvmOverloads
-    fun watch(recordingId: String, writer: IBinder, targetPackage: String? = null): Boolean = synchronized(LOCK) {
+    fun watch(recordingId: String, writer: IBinder, targetPackage: String? = null): Outcome = synchronized(LOCK) {
         storeHeldProofs()
-        val row = runCatching { store.findRecording(recordingId) }.getOrNull()
-        (row?.status == STATUS_RECORDING && row.writerDoneAt == null && owned(row, targetPackage, null))
-            .also { if (it) writers.register(recordingId, writer) }
+        val row = (try { store.findRecording(recordingId) } catch (failure: Exception) { return@synchronized Outcome.ERROR })
+            ?: return@synchronized Outcome.NOT_RECORDING
+        when (owned(row, targetPackage, null)) {
+            null -> Outcome.ERROR
+            false -> Outcome.NOT_OWNED
+            true -> if (row.status != STATUS_RECORDING || row.writerDoneAt != null) Outcome.NOT_RECORDING
+                else Outcome.WRITER_ALIVE.also { writers.register(recordingId, writer) }
+        }
     }
 
-    /** Finishes the row of a dead writer once its file settled. */
+    /** Finishes the row of a dead writer once its file settled. A failed step wakes again, at most [WAKE_RETRIES] times in a row. */
     fun finishDeadWriter(recordingId: String): Result = synchronized(LOCK) {
         writers.woke(recordingId)
-        storeHeldProofs()
-        val row = store.findRecording(recordingId)
-        if (row == null || row.status != STATUS_RECORDING) notRecording(row?.callId ?: "")
-        else recover(row, bootId(), uptime())
+        val result = try {
+            storeHeldProofs()
+            val row = store.findRecording(recordingId)
+            if (row == null || row.status != STATUS_RECORDING) notRecording(row?.callId ?: "") else recover(row, bootId(), uptime())
+        } catch (failure: Exception) {
+            Result("", Outcome.ERROR, null, emptyList(), false)
+        }
+        val failures = writers.failedWake(recordingId, result.outcome == Outcome.ERROR)
+        if (failures in 1..WAKE_RETRIES) wake(recordingId, SETTLE_AFTER_DEATH_MS shl (failures - 1))
+        result
     }
 
     /**
@@ -132,13 +147,18 @@ class CallRecordingFinalizer(
      * Deletes a recording file, then its row. With [recordingId], only when that recording owns
      * [file]; null comes from clients built before recording ids. The row stays when the file
      * could not be deleted. [targetPackage] and [callId] come from a hook; a row must be [owned].
+     * A failed lookup cannot tell an absent row from another app's row: it deletes nothing.
      */
     @JvmOverloads
     fun deleteRecording(file: File, recordingId: String?, targetPackage: String? = null, callId: String? = null): Deletion = synchronized(LOCK) {
         val path = file.absolutePath
-        val row = runCatching { if (recordingId != null) store.findRecording(recordingId) else store.findByPath(path) }.getOrNull()
+        val row = try {
+            if (recordingId != null) store.findRecording(recordingId) else store.findByPath(path)
+        } catch (failure: Exception) {
+            return@synchronized Deletion(false, false)
+        }
         if (recordingId != null && row?.recordingPath != path) return@synchronized Deletion(false, false)
-        if (row != null && !owned(row, targetPackage, callId)) return@synchronized Deletion(false, false)
+        if (row != null && owned(row, targetPackage, callId) != true) return@synchronized Deletion(false, false)
         val existed = file.exists()
         if (existed && !file.delete()) return@synchronized Deletion(fileDeleted = false, rowChanged = false)
         val rowChanged = try {
@@ -188,9 +208,13 @@ class CallRecordingFinalizer(
         (row.bootId != null && boot != null && row.bootId != boot) ||
             (row.writerDoneAt != null && now >= row.writerDoneAt)
 
-    /** A hook ([targetPackage] not null) may name only a row of its own app and call, started in this boot. */
-    private fun owned(row: CallRecordingRecord, targetPackage: String?, callId: String?): Boolean = targetPackage == null ||
-        (row.targetPackage == targetPackage && (callId == null || row.callId == callId) && (row.bootId == null || row.bootId == bootId()))
+    /** A hook ([targetPackage] not null) may name only a row of its own app and call, started in this boot. Null: this boot is unknown for now. */
+    private fun owned(row: CallRecordingRecord, targetPackage: String?, callId: String?): Boolean? = when {
+        targetPackage == null -> true
+        row.targetPackage != targetPackage || (callId != null && row.callId != callId) -> false
+        row.bootId == null -> true
+        else -> bootId()?.let { it == row.bootId }
+    }
 
     /** A `failed` row whose file was incomplete when it was judged; null when nothing changes. */
     private fun completeLateFile(row: CallRecordingRecord): Result? {
@@ -235,6 +259,8 @@ class CallRecordingFinalizer(
     companion object {
         /** MediaServer finishes a recording after its client dies; give it this long first. */
         const val SETTLE_AFTER_DEATH_MS = 5_000L
+        /** A dead writer's finish that failed wakes again after 5 s, 10 s, 20 s... this many times; then the next sweep retries. */
+        const val WAKE_RETRIES = 8
         /** A death that could not be stored is stored again this often while this process lives. */
         private const val RETRY_MS = 30_000L
         private const val STATUS_RECORDING = "recording"

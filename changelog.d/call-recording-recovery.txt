@@ -1,10 +1,6 @@
 [Fixes]
 - A call recording cut off by a crash no longer stays stuck as "recording". It is finished
   once its recorder is proven gone, at the latest after the phone restarts.
-- Files without proven audio are marked failed and kept. Only files proven to hold no audio
-  are removed.
+- Files without proven audio are marked failed and kept. The recovery step removes only zero-byte recordings.
 - Recording the same call again, or in both WhatsApp and WhatsApp Business, no longer replaces
   the earlier recording's entry.
-
-[Improvements]
-- Recordings finished after an interruption show a "Recovered" label in the Recordings list.
