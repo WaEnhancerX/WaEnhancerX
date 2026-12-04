@@ -1,15 +1,15 @@
 [Added]
+- Support for WA/WB upto 2.26.48.xx
 - Seen Trace puts a small dot on each message you receive: green when your blue
   tick was sent and red when it was held back, so you can tell at a glance which
   read receipts actually went out.
 - With Seen Trace, select one or more messages and tap "Send blue tick" to release
-  the blue ticks for any of them whose read receipt was still being held back.
+  the blue ticks for selected ones only.
 - A bootloader status card on the Keybox & Bootloader screen that reads your
   device's real verified-boot state through hardware key attestation, and opens
   a full report of the boot state and the attestation certificate chain.
 - A recommended module combinations guide that lists the known-good root, Zygisk
   and integrity module setups and flags the combinations to avoid.
-- Support for WhatsApp 2.26.47.xx.
 - Hidden blue ticks are no longer lost. Every message whose blue tick was held back
   (by Ghost Mode, Hide Blue Ticks or Hide Delivered) is remembered, even after
   WhatsApp restarts.
@@ -74,3 +74,7 @@
 - Fixed Download View Once button not showing when opening a view once photo or video.
 - Fixed tapping Download on a status that is still loading doing nothing. It now
   asks you to wait until the status finishes downloading.
+
+
+[Removed]
+- Bootloader Spoofing feature due to some unfixable issues.
