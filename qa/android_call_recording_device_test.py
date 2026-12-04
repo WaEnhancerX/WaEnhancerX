@@ -174,15 +174,17 @@ public final class ProbeActivity extends Activity {
     String[] names=new File("/proc/"+pid+"/fd").list();return names==null?-1:names.length;}
   private void runCases() throws Exception {
     final String first=token+"-first.m4a",firstId=token+"-a",secondId=token+"-b";
-    // The smallest MPEG-4 the provider accepts as audio: one audio track, one indexed sample, its chunk in mdat.
-    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,100,'m','o','o','v',0,0,0,92,'t','r','a','k',0,0,0,84,'m','d','i','a',
-      0,0,0,20,'h','d','l','r',0,0,0,0,0,0,0,0,'s','o','u','n',0,0,0,56,'m','i','n','f',0,0,0,48,'s','t','b','l',
-      0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,20,'s','t','c','o',0,0,0,0,0,0,0,1,0,0,0,8};
+    // An owned MPEG-4 the provider accepts as audio: one audio track with stsd, stsz, stsc and stco, one indexed sample in mdat.
+    final byte[] original={0,0,0,9,'m','d','a','t',7,0,0,0,(byte)152,'m','o','o','v',0,0,0,(byte)144,'t','r','a','k',0,0,0,(byte)136,'m','d','i','a',
+      0,0,0,20,'h','d','l','r',0,0,0,0,0,0,0,0,'s','o','u','n',0,0,0,108,'m','i','n','f',0,0,0,100,'s','t','b','l',
+      0,0,0,24,'s','t','s','d',0,0,0,0,0,0,0,1,0,0,0,8,'m','p','4','a',0,0,0,20,'s','t','s','z',0,0,0,0,0,0,0,1,0,0,0,1,
+      0,0,0,28,'s','t','s','c',0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,20,'s','t','c','o',0,0,0,0,0,0,0,1,0,0,0,8};
     test("shell_rejection_has_no_file",()->check(!new File(directory,"shell-denied-"+token+".m4a").exists(),"shell created file"));
     test("create_write_finish",()->{
       Bundle result=create(first,firstId);write(result,original);
       check(new File(result.getString("path")).getCanonicalFile().getParentFile().equals(directory.getCanonicalFile()),"wrong output directory");
       check(Arrays.equals(original,read(new File(directory,first))),"first bytes changed");
+      check(com.waenhancer.calls.RecordingMedia.check(new File(directory,first))==com.waenhancer.calls.RecordingMedia.Verdict.PLAYABLE,"fixture is not playable");
       check(rows(firstId)==1,"first metadata missing");finishRecording(firstId,result.getString("recording_id"));
     });
     test("provider_uses_separate_process",()->{
@@ -300,6 +302,8 @@ def validate_sources(root):
     if provider.index("isTrustedCaller(context, callerUid)") > provider.index("Binder.clearCallingIdentity()"):
         raise RuntimeError("Provider authorization order changed")
     contracts = {
+        # The probe's stand-in target must never reach the production caller policy.
+        "xposed/bridge/HookProvider.java": [r'for \(String pkg : packages\) if \(WhatsAppPackageDetector\.isWhatsAppPackageName\(pkg\)\) return pkg;'],
         "config/PreferenceRestartTracker.java": [r'NEED_RESTART\s*=\s*"need_restart"', r'PENDING_CHANGES\s*=\s*"pending_restart_changes"'],
         "utils/WhatsAppPackageDetector.kt": [r'DeclaredWhatsAppTargets\.packages\(\)', r'DeclaredWhatsAppTargets\.contains\(packageName\)'],
         "core/transcription/TranscriptionRequestHandler.java": [r'METHOD\s*=\s*"transcribe_audio"', r'METHOD_READY\s*=\s*"transcription_ready"', r'METHOD_LOG\s*=\s*"transcription_log"'],
@@ -321,7 +325,8 @@ def service_contracts(provider):
         "com/waenhancer/utils/WhatsAppPackageDetector.java": """package com.waenhancer.utils;
 public final class WhatsAppPackageDetector {
  public static java.util.Set<String> getSupportedPackages(android.content.Context context){return DeclaredWhatsAppTargets.packages();}
- public static boolean isWhatsAppPackageName(String name){return DeclaredWhatsAppTargets.contains(name);}
+ // The probe's own package stands in for a WhatsApp target in this isolated build only; HookProvider is copied unchanged.
+ public static boolean isWhatsAppPackageName(String name){return DeclaredWhatsAppTargets.contains(name)||"io.github.tkmbrain.waex.callrecordingprobe".equals(name);}
  public static boolean isWhatsAppPackageName(android.content.Context context,String name){return isWhatsAppPackageName(name);}
 }""",
         "com/waenhancer/config/PreferenceRestartTracker.java": """package com.waenhancer.config;
