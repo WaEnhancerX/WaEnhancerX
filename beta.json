@@ -1,8 +1,30 @@
 {
   "schema": 1,
   "channel": "beta",
-  "updated_at": "2026-11-25T04:09:32Z",
+  "updated_at": "2026-12-04T13:13:04Z",
   "releases": [
+    {
+      "tag": "2.1.0-beta-2",
+      "version_name": "2.1.0-beta-2",
+      "version_code": 20100502,
+      "published_at": "2026-12-04T13:12:49Z",
+      "html_url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/tag/2.1.0-beta-2",
+      "assets": [
+        {
+          "name": "WaEnhancerX-v2.1.0-beta-2_debug.apk",
+          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_debug.apk",
+          "size": 10229560,
+          "sha256": "bb37aa9e5a4b083464168657e916fe855a01583e6db3a826e775fb2cfe467d2d"
+        },
+        {
+          "name": "WaEnhancerX-v2.1.0-beta-2_release.apk",
+          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_release.apk",
+          "size": 10328402,
+          "sha256": "b23c3bb90cbb67096c796878e43cb88c4c47b7f3ea9dc9a0a2fa2824ec4ed3dc"
+        }
+      ],
+      "notes": "[Added]\n- Support for WA/WB upto 2.26.48.xx\n- Seen Trace puts a small dot on each message you receive: green when your blue\n  tick was sent and red when it was held back, so you can tell at a glance which\n  read receipts actually went out.\n- With Seen Trace, select one or more messages and tap \"Send blue tick\" to release\n  the blue ticks for the selected ones only.\n- A bootloader status card on the Keybox & Bootloader screen that reads your\n  device's real verified-boot state through hardware key attestation, and opens\n  a full report of the boot state and the attestation certificate chain.\n- A recommended module combinations guide that lists the known-good root, Zygisk\n  and integrity module setups and flags the combinations to avoid.\n- Backup app settings: export one WhatsApp's settings (appearance, chats,\n  notifications, data usage and auto-download) to a file, then restore them into\n  another WhatsApp clone or a fresh reinstall instead of setting everything up by\n  hand. Privacy, account/registration and chat-backup settings are left out so a\n  restore never carries over your account or privacy. The screen lists exactly\n  what is and is not included.\n- Hidden blue ticks are no longer lost. Every message whose blue tick was held back\n  (by Ghost Mode, Hide Blue Ticks or Hide Delivered) is remembered, even after\n  WhatsApp restarts.\n- \"Send Blue Tick\" button and \"Blue Tick on Reply\" now send blue ticks for all of\n  these remembered messages, including ones from before you turned them on.\n- Privacy switches like Ghost Mode and Freeze Last Seen now apply right away,\n  without restarting WhatsApp.\n- New Bubble Colors screen with a live chat preview and separate colors for sent and\n  received messages.\n- Custom themes support more WaEnhancer theme features: color replacement, tint\n  states, position offsets, rgb()/rgba() colors and the DPI set in a theme.\n- Spanish and Latin American Spanish translations.\n\n\n[Fixes]\n- Fixed custom timestamps not working on newer WhatsApp builds.\n- Fixed \"Delete for Everyone\" not being offered for messages up to three days old.\n- Fixed features failing to load when WhatsApp was updated while it was still running.\n- Fixed Do Not Disturb not silencing calls announced by a push notification.\n- Fixed edit history linking an edited message to the wrong original, and it now\n  tries again when the edit details arrive late.\n- Fixed the keybox applying only in debug builds; it now applies in release and\n  tester builds too, so WhatsApp integrity checks use it as intended.\n- Fixed the \"Preparing features\" notification sometimes staying stuck.\n- Fixed locked chats showing in the calls tab, status updates, status playback and\n  missed call notifications.\n- Fixed hiding \"played\" receipts stopping when WhatsApp could not tell the media type.\n- Fixed settings that change WhatsApp's own options not applying on newer builds.\n- Fixed \"Remove See More\" not showing long messages in full.\n- Fixed \"Remove Stamp from Copied Messages\" keeping the date and name when copying\n  several messages at once.\n- Fixed \"Show chat broadcast icon\" not marking messages received through a broadcast list.\n- Fixed WhatsApp crashing when someone deletes a message while Anti Delete is on.\n- Fixed Anti View Once also affecting view once photos and videos you send.\n- Fixed Freeze Last Seen turning on by itself when the online dot style was enabled.\n- Fixed \"Send Blue Tick\" button not showing unless Blue Tick on Reply was also on,\n  and needing Hide Blue Ticks to be on.\n- Fixed blue ticks for older hidden messages not being sent when replying or using\n  the \"Send Blue Tick\" button.\n- Fixed delivered ticks sometimes still being sent when Hide Delivered was on.\n- Fixed Download View Once button not showing when opening a view once photo or video.\n- Fixed tapping Download on a status that is still loading doing nothing. It now\n  asks you to wait until the status finishes downloading.\n- Fixed Download saving a different status when the status changed right after tapping.\n- Fixed custom chat bubble colors not being applied.\n- Fixed custom themes not loading in Per Target App mode, and large theme images\n  making the chat input bar too big.\n- Fixed double tap reactions sometimes reacting to the wrong message.\n- Fixed Ghost Mode, Freeze Last Seen and DND restarting WhatsApp before the setting\n  was saved.\n- Fixed per-contact call blocking not working in some cases.\n- Fixed Delete for Me sometimes not keeping a copy of the message.\n- Fixed online dots being placed wrongly on some chat rows.\n- Fixed the profile photo of the wrong person being shown or saved in some cases.\n- Fixed voice notes turning the screen off when Disable Proximity is on.\n- Fixed custom emoji fonts breaking when a download was incomplete.\n- Fixed Harmful App warning by Play Protect.\n\n\n[Improvements]\n- Renamed the feature to \"Keybox & Bootloader\".\n- Keybox is now presented with a managed (cloud) keybox by default and the option\n  to import a custom one.\n- \"Remove Meta AI\" removes more Meta AI features, including search, voice and\n  image generation.\n- With \"Blue Tick on Reply\", replying to a status now marks that status as seen.\n- Improved Custom Theme Engine.\n- Privacy features are more stable and keep working better after WhatsApp updates.\n- Privacy features now always start with WhatsApp, so nothing slips through\n  before you open a chat.\n- Hide Played (voice notes and view once) now hides only the right messages.\n- Per-contact privacy settings now also work for contacts that WhatsApp shows by\n  their new ID instead of their phone number.\n- Call Privacy reacts once per incoming call and works faster.\n- Download View Once now shows only on view once media, and opening media is faster.\n- Buttons added by WAEX (like Download) now show up on the screen right away.\n- Custom themes no longer slow down scrolling.\n- Larger text sizes fit better in the bottom bar and dashboard.\n- On-device transcription libraries are now downloaded only when need"
+    },
     {
       "tag": "20100501-2.1.0-beta-1",
       "version_name": "2.1.0-beta-1",
@@ -550,22 +572,6 @@
         }
       ],
       "notes": "[Improvements]\n- Optimized performance\n\n[Fixes]\n- Fixed ChatLimit Plugin error\n- Fixed ContactBlockedVerify Plugin error\n- Fixed Archived Chats activity Crashed\n- Fixed Disable Meta AI functions"
-    },
-    {
-      "tag": "16803-1.6.8-beta-3",
-      "version_name": "1.6.8-beta-3",
-      "version_code": 10608503,
-      "published_at": "2026-05-19T08:20:50Z",
-      "html_url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/tag/16803-1.6.8-beta-3",
-      "assets": [
-        {
-          "name": "WaEnhancerX-v1.6.8-beta-3.apk",
-          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/16803-1.6.8-beta-3/WaEnhancerX-v1.6.8-beta-3.apk",
-          "size": 18283837,
-          "sha256": "6acb55963316e303618227f442f12ce7bd9898759f3614f81f013f342ac9e76a"
-        }
-      ],
-      "notes": "[Improvements]\n- Optimized performance\n\n[Fixes]\n- Fixed Hide Tabs showing hidden tabs during swipe\n- Fixed compatibility errors\n- Fixed CustomThemeV2 errors"
     }
   ]
 }
