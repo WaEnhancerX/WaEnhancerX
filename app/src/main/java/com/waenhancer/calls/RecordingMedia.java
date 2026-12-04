@@ -12,7 +12,8 @@ import java.util.List;
 
 /**
  * Checks whether a call recording holds audio, without Android media classes. It reads container
- * structure only and does not decode audio. Only a file proven to hold no audio may be deleted.
+ * structure only and does not decode audio. Only a zero-byte file counts as holding no audio;
+ * every file with bytes in it is kept.
  *
  * <p>MPEG-4: box sizes must nest exactly. Every track needs {@code mdia} with {@code hdlr} and
  * {@code minf/stbl}, and the sample table needs {@code stsd}, {@code stsz} or {@code stz2},
@@ -26,24 +27,22 @@ import java.util.List;
  * <p>Ogg Opus: pages must carry valid CRCs and a single stream in sequence. The first packet must
  * be an OpusHead that follows RFC 7845 section 5.1 and ends on the first page, the second an
  * OpusTags whose lengths fit inside it (section 5.2), and one complete non-empty packet must
- * follow.
+ * follow. The walk stops at the first cut-off or broken page. A PLAYABLE Ogg verdict covers only
+ * the pages before that point; it does not say the rest of the file, or the container, is complete.
  */
 public final class RecordingMedia {
     /**
-     * PLAYABLE: a container that checks out and holds at least one complete audio sample or packet.
+     * PLAYABLE: the checked structure holds at least one complete audio sample or packet. For MPEG-4
+     * the whole container checks out; for Ogg only the start up to the first broken page was checked.
      * It is a structural verdict; no audio is decoded.
-     * NO_AUDIO: zero bytes, or a file of at most {@link #NO_AUDIO_MAX_BYTES} whose container checks
-     * out and holds no sample or packet at all; safe to delete.
-     * INVALID: anything else, including files we cannot judge; kept on disk, never deleted.
+     * NO_AUDIO: a zero-byte file; safe to delete.
+     * INVALID: every other file, including files we cannot judge; kept on disk, never deleted.
      */
     public enum Verdict { PLAYABLE, NO_AUDIO, INVALID }
 
-    /** A file proven empty is headers and padding only; anything larger is kept. */
-    static final long NO_AUDIO_MAX_BYTES = 64 * 1024;
     private static final int MOOV = 0x6D6F6F76, TRAK = 0x7472616B, MDIA = 0x6D646961, MINF = 0x6D696E66,
             STBL = 0x7374626C, HDLR = 0x68646C72, STSD = 0x73747364, STSZ = 0x7374737A, STZ2 = 0x73747A32,
-            STSC = 0x73747363, STCO = 0x7374636F, CO64 = 0x636F3634, MDAT = 0x6D646174, SOUN = 0x736F756E,
-            FTYP = 0x66747970, FREE = 0x66726565, SKIP = 0x736B6970;
+            STSC = 0x73747363, STCO = 0x7374636F, CO64 = 0x636F3634, MDAT = 0x6D646174, SOUN = 0x736F756E;
     private static final int OGG_HEADER_BYTES = 27, MAX_BOXES = 1024, MAX_MDAT = 16;
     /** Samples per file, over all tracks: about 25 hours of 48 kHz AAC. Bounds the table walk. */
     static final long MAX_SAMPLES = 1 << 22;
@@ -113,10 +112,8 @@ public final class RecordingMedia {
     }
 
     /**
-     * Walks the MPEG-4 boxes down to the sample tables. Anything incomplete or incoherent is
-     * INVALID. NO_AUDIO needs a file of at most {@link #NO_AUDIO_MAX_BYTES}, only ftyp, moov,
-     * free or skip and an empty mdat at top level, no mdat directly inside moov, at least one track, and
-     * every track complete with zero samples and zero chunks.
+     * Walks the MPEG-4 boxes down to the sample tables. PLAYABLE needs every box coherent and an
+     * audio track with at least one sample; anything else with bytes in it is INVALID.
      */
     public static Verdict checkMp4(File file) throws IOException {
         long length = file.length();
@@ -127,8 +124,6 @@ public final class RecordingMedia {
             List<long[]> mdat = new ArrayList<>();
             long mdatBytes = 0;
             Box moov = null;
-            // A box an empty recording never has: its bytes are not proven empty.
-            boolean extra = false;
             for (Box box : top) {
                 if (box.type == MDAT) {
                     if (mdat.size() == MAX_MDAT) return Verdict.INVALID;
@@ -137,20 +132,15 @@ public final class RecordingMedia {
                 } else if (box.type == MOOV) {
                     if (moov != null) return Verdict.INVALID;
                     moov = box;
-                } else if (box.type != FTYP && box.type != FREE && box.type != SKIP) {
-                    extra = true;
                 }
             }
             if (moov == null) return Verdict.INVALID;
             List<Box> traks = children(in, moov.body, moov.end);
             if (traks == null) return Verdict.INVALID;
-            int tracks = 0;
             long samples = 0, indexedBytes = 0;
             boolean audio = false;
             for (Box trak : traks) {
-                if (trak.type == MDAT) extra = true;
                 if (trak.type != TRAK) continue;
-                tracks++;
                 Track track = readTrack(in, trak, mdat, MAX_SAMPLES - samples);
                 if (track == null) return Verdict.INVALID;
                 samples += track.samples;
@@ -158,10 +148,7 @@ public final class RecordingMedia {
                 if (track.handler == SOUN && track.samples > 0 && track.sampleBytes > 0) audio = true;
             }
             // All tracks together may not index more bytes than mdat holds.
-            if (indexedBytes > mdatBytes) return Verdict.INVALID;
-            if (audio) return Verdict.PLAYABLE;
-            boolean empty = !extra && length <= NO_AUDIO_MAX_BYTES && tracks > 0 && samples == 0 && mdatBytes == 0;
-            return empty ? Verdict.NO_AUDIO : Verdict.INVALID;
+            return audio && indexedBytes <= mdatBytes ? Verdict.PLAYABLE : Verdict.INVALID;
         } catch (ArithmeticException overflow) {
             return Verdict.INVALID;
         }
@@ -348,10 +335,9 @@ public final class RecordingMedia {
 
     /**
      * Walks Ogg pages in order and rebuilds packets from the lacing values. Scanning stops at the
-     * first page that is cut off, has a bad CRC or breaks the stream; audio before it still counts.
-     * A malformed OpusHead or OpusTags is INVALID. A file is NO_AUDIO only when it has at most
-     * {@link #NO_AUDIO_MAX_BYTES}, valid pages cover every byte, both header packets are complete
-     * and valid, and no audio packet, finished or not, exists.
+     * first page that is cut off, has a bad CRC or breaks the stream. A complete audio packet before
+     * that point makes the file PLAYABLE; that verdict is about the checked start only.
+     * A malformed OpusHead or OpusTags, or no complete audio packet, is INVALID.
      */
     public static Verdict checkOgg(File file) throws IOException {
         long length = file.length();
@@ -404,10 +390,7 @@ public final class RecordingMedia {
                 position += pageBytes;
             }
         }
-        if (audio > 0) return Verdict.PLAYABLE;
-        // Headers that never completed, a cut page, an unfinished packet or a large file: keep it.
-        boolean complete = length <= NO_AUDIO_MAX_BYTES && position == length && packets >= 2 && packetBytes == 0;
-        return complete ? Verdict.NO_AUDIO : Verdict.INVALID;
+        return audio > 0 ? Verdict.PLAYABLE : Verdict.INVALID;
     }
 
     /** The longest OpusHead we judge: 21 bytes and a 255-entry mapping table. */

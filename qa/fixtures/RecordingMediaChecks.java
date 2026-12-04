@@ -192,13 +192,14 @@ public final class RecordingMediaChecks {
         check(media("overflow.m4a", overflow) == INVALID, "a child box larger than its parent is incoherent");
         check(media("cut.m4a", m4aCut()) == INVALID, "no moov: kept");
         check(media("empty-moov.m4a", concat(m4aCut(), box("moov"))) == INVALID, "an empty moov proves nothing");
-        check(media("zero.m4a", m4a(0)) == NO_AUDIO, "a complete file without samples or mdat bytes has no audio");
+        check(media("zero.m4a", m4a(0)) == INVALID, "a complete file without samples has bytes; kept, never NO_AUDIO");
         check(media("unindexed.m4a", concat(m4aCut(), box("moov", trak("soun", new long[0])))) == INVALID,
                 "mdat bytes that no table indexes are kept");
         byte[] whole = m4a(1);
         check(media("short.m4a", Arrays.copyOf(whole, whole.length - 1)) == INVALID, "a truncated box is incoherent");
         check(media("twice.m4a", concat(m4a(1), box("moov", trak("soun", one, MDAT_START)))) == INVALID, "two moov boxes are incoherent");
         check(media("zero-bytes.m4a", new byte[0]) == NO_AUDIO, "zero bytes hold no audio");
+        check(media("one-byte.m4a", new byte[1]) == INVALID, "one byte is not zero bytes; kept");
         // 200,000 nested moov boxes: the old recursive walk threw StackOverflowError.
         int depth = 200_000;
         byte[] deep = new byte[8 * depth];
@@ -210,9 +211,10 @@ public final class RecordingMediaChecks {
         // Two tracks of 0xFFFFFFFF * 0x7FFFFFFF bytes: their sum wrapped below the mdat size. Now over the work cap too.
         byte[] huge = track("soun", stsd(), box("stsz", ints(0, 0xFFFFFFFFL, 0x7FFFFFFFL)), stsc(1, 0x7FFFFFFFL, 1), stco(MDAT_START));
         check(media("sum.m4a", mp4(new byte[100], huge, huge)) == INVALID, "sample bytes that overflow are incoherent");
-        check(media("badtrak.m4a", mp4(new byte[0], box("trak", ints(5, 0)))) == INVALID, "an incoherent trak is not proof of no audio");
-        check(media("badminf.m4a", mp4(new byte[0], box("trak", box("mdia", hdlr("soun"), box("minf", ints(5, 0)))))) == INVALID,
-                "an incoherent minf is not proof of no audio");
+        check(media("badtrak.m4a", mp4(new byte[100], trak("soun", one, MDAT_START), box("trak", ints(5, 0)))) == INVALID,
+                "an incoherent trak next to an audio track is kept");
+        check(media("badminf.m4a", mp4(new byte[100], trak("soun", one, MDAT_START), box("trak", box("mdia", hdlr("soun"), box("minf", ints(5, 0)))))) == INVALID,
+                "an incoherent minf next to an audio track is kept");
         byte[] boxes = m4a(1), mdats = m4a(1);
         for (int i = 0; i < 1100; i++) boxes = concat(boxes, box("free"));
         for (int i = 0; i < 20; i++) mdats = concat(mdats, box("mdat"));
@@ -270,9 +272,9 @@ public final class RecordingMediaChecks {
                 "a table past the work cap is not judged");
     }
 
-    /** Review of #278, point 2: a track without its full sample table is never proof of no audio. */
+    /** Review of #278, point 2: a track without its full sample table makes the file INVALID, even next to an audio track. */
     private static void tableChecks() throws Exception {
-        byte[] none = new byte[0];
+        byte[] audio = trak("soun", new long[]{100}, MDAT_START);
         byte[][] partial = {
                 box("trak", box("tkhd", new byte[84])),
                 box("trak", box("mdia", box("mdhd", new byte[24]), box("minf", box("stbl", stsd(), stsz(new long[0]), stsc(), stco())))),
@@ -288,11 +290,11 @@ public final class RecordingMediaChecks {
                 track("soun", stsd(), stsz(new long[0]), stsc(), stco(), stco()),
         };
         for (int i = 0; i < partial.length; i++) {
-            check(media("partial" + i + ".m4a", mp4(none, partial[i])) == INVALID, "an incomplete or inconsistent track is not empty: case " + i);
+            check(media("partial" + i + ".m4a", mp4(new byte[100], audio, partial[i])) == INVALID, "an incomplete or inconsistent track is not judged: case " + i);
         }
-        check(media("zero-stz2.m4a", mp4(none, track("soun", stsd(), box("stz2", ints(0, 8, 0)), stsc(), stco()))) == NO_AUDIO,
-                "a complete track with a compact empty table holds no audio");
-        check(media("ftyp-only.m4a", box("ftyp", new byte[8])) == INVALID, "a header with no moov is not proof of no audio");
+        check(media("zero-stz2.m4a", mp4(new byte[100], audio, track("soun", stsd(), box("stz2", ints(0, 8, 0)), stsc(), stco()))) == PLAYABLE,
+                "a complete track with a compact empty table is coherent");
+        check(media("ftyp-only.m4a", box("ftyp", new byte[8])) == INVALID, "a header with no moov is kept");
     }
 
     private static void oggChecks() throws Exception {
@@ -303,9 +305,9 @@ public final class RecordingMediaChecks {
         check(crc(zeroed) == 0xFD4730CAL, "fixture CRC disagrees with a real Ogg page");
         check(RecordingMedia.crc(real, real.length) == 0xFD4730CAL, "production CRC disagrees with a real Ogg page");
         check(media("one.opus", opus(1)) == PLAYABLE, "one complete audio packet is playable");
-        check(media("headers.opus", opus(0)) == NO_AUDIO, "complete headers and nothing else hold no audio");
-        check(media("emptypage.opus", concat(opus(0), page(0, 960, 2, new int[]{0}, new byte[0]))) == NO_AUDIO,
-                "an empty packet with a positive granule holds no audio");
+        check(media("headers.opus", opus(0)) == INVALID, "complete headers and nothing else have bytes; kept, never NO_AUDIO");
+        check(media("emptypage.opus", concat(opus(0), page(0, 960, 2, new int[]{0}, new byte[0]))) == INVALID,
+                "only a zero-length packet after the headers, no audio packet; kept (review of #278 round 5)");
         byte[] badCrc = opus(1);
         badCrc[badCrc.length - 1] ^= 1;
         check(media("badcrc.opus", badCrc) == INVALID, "an audio page with a bad CRC proves nothing; kept");
@@ -317,7 +319,8 @@ public final class RecordingMediaChecks {
         check(media("opentags.opus", concat(packetPage(2, 0, 0, OPUS_HEAD), openTags)) == INVALID,
                 "an incomplete header packet is never NO_AUDIO");
         check(media("cut.opus", Arrays.copyOf(opus(1), opus(1).length - 10)) == INVALID, "a cut page may hold audio");
-        check(media("cutlate.opus", Arrays.copyOf(opus(2), opus(2).length - 10)) == PLAYABLE, "audio before a cut page counts");
+        check(media("cutlate.opus", Arrays.copyOf(opus(2), opus(2).length - 10)) == PLAYABLE,
+                "a good packet before a cut page: PLAYABLE for the checked start only, not a complete container");
         check(media("open.opus", concat(opus(0), page(0, -1, 2, new int[]{255}, new byte[255]))) == INVALID,
                 "an unfinished audio packet still holds audio bytes");
         byte[] gap = concat(opus(0), packetPage(0, 960, 3, new byte[40]));
@@ -357,7 +360,7 @@ public final class RecordingMediaChecks {
         check(media("table.opus", opus(opusHead(concatInts(new int[]{1, 2}, rate, new int[]{1, 1, 1, 0})), OPUS_TAGS, 1)) == INVALID,
                 "a mapping table cut short");
         check(media("headnone.opus", opus(opusHead(concatInts(new int[]{0, 1}, rate, new int[]{0})), OPUS_TAGS, 0)) == INVALID,
-                "a bad head with no audio is kept, not empty");
+                "a bad head with no audio is kept");
         // Version 2 may carry extra bytes, so only the page rule rejects this head.
         byte[] longHead = concat(opusHead(concatInts(new int[]{2, 1}, rate, new int[]{0})), new byte[255 - 19]);
         check(media("longhead.opus", opus(longHead, OPUS_TAGS, 1)) == PLAYABLE, "a 255-byte version 2 head on the first page is playable");
@@ -382,56 +385,20 @@ public final class RecordingMediaChecks {
         }
     }
 
-    /**
-     * NO_AUDIO is a delete, so it needs a small file (at most 64 KiB) with, in MPEG-4, only
-     * ftyp, moov, free or skip and an empty mdat at top level. Padding is not read.
-     */
-    private static void emptyFileChecks() throws Exception {
-        int limit = 64 * 1024;
-        byte[] empty = m4a(0);
-        byte[] tag = "OpusTags".getBytes(StandardCharsets.US_ASCII);
-        check(media("free-1m.m4a", concat(empty, box("free", new byte[1 << 20]))) == INVALID, "a 1 MiB free box is not proof of an empty file");
-        check(media("wxyz-1m.m4a", concat(empty, box("wxyz", new byte[1 << 20]))) == INVALID, "a 1 MiB unknown box is not proof of an empty file");
-        check(media("wxyz.m4a", concat(empty, box("wxyz", new byte[100]))) == INVALID, "a small unknown top-level box is not proof of an empty file");
-        check(media("uuid.m4a", concat(empty, box("uuid", new byte[100]))) == INVALID, "a uuid box at top level is not proof of an empty file");
-        check(media("free.m4a", concat(empty, box("free", new byte[100]), box("skip", new byte[100]))) == NO_AUDIO, "small free and skip padding is still empty");
-        check(media("free-64k.m4a", concat(empty, box("free", new byte[limit - empty.length - 8]))) == NO_AUDIO, "an empty file of exactly 64 KiB holds no audio");
-        check(media("free-64k1.m4a", concat(empty, box("free", new byte[limit - empty.length - 7]))) == INVALID, "one byte past 64 KiB is kept");
-        byte[] header = box("ftyp", "M4A \0\0\0\0".getBytes(StandardCharsets.US_ASCII));
-        byte[] nested = concat(header, box("moov", box("mvhd", new byte[100]), trak("soun", new long[0]), box("mdat", new byte[1 << 20])));
-        check(media("inmoov-1m.m4a", nested) == INVALID, "1 MiB of mdat inside moov is not proof of an empty file");
-        check(media("inmoov.m4a", concat(header, box("moov", box("mvhd", new byte[100]), trak("soun", new long[0]), box("mdat", new byte[100])))) == INVALID,
-                "an mdat inside moov is not proof of an empty file");
-        check(media("bigtags.opus", concat(packetPage(2, 0, 0, OPUS_HEAD), packetPages(1, concat(tag, le(1), new byte[]{'x'}, le(1, 1 << 20), new byte[1 << 20])))) == INVALID,
-                "valid headers with a 1 MiB comment are not proof of an empty file");
-        byte[] exact = null, over = null;
-        for (int comment = limit - 400; comment < limit && (exact == null || over == null); comment++) {
-            byte[] file = concat(packetPage(2, 0, 0, OPUS_HEAD), packetPages(1, concat(tag, le(0, 1, comment), new byte[comment])));
-            if (file.length == limit) exact = file;
-            if (file.length == limit + 1) over = file;
-        }
-        check(exact != null && over != null, "fixture could not build 64 KiB Ogg files");
-        check(media("tags-64k.opus", exact) == NO_AUDIO, "valid headers in exactly 64 KiB hold no audio");
-        check(media("tags-64k1.opus", over) == INVALID, "valid headers one byte past 64 KiB are kept");
-    }
-
-    /** One packet over as many pages as it needs, sequence numbers from {@code sequence}. */
-    static byte[] packetPages(int sequence, byte[] packet) {
-        byte[] out = new byte[0];
-        int at = 0, flags = 0;
-        // A page holds 255 lacing values; a packet that goes on fills all 255 with 255.
-        while (packet.length - at > 254 * 255 + 254) {
-            int[] lacing = new int[255];
-            Arrays.fill(lacing, 255);
-            out = concat(out, page(flags, -1, sequence++, lacing, Arrays.copyOfRange(packet, at, at + 255 * 255)));
-            at += 255 * 255;
-            flags = 1;
-        }
-        byte[] rest = Arrays.copyOfRange(packet, at, packet.length);
-        int[] lacing = new int[rest.length / 255 + 1];
-        Arrays.fill(lacing, 255);
-        lacing[lacing.length - 1] = rest.length % 255;
-        return concat(out, page(flags, 0, sequence, lacing, rest));
+    /** Review of #278 round 5: duplicate required boxes and odd Ogg header layouts with no audio have bytes, so they are kept. */
+    private static void ambiguousChecks() throws Exception {
+        byte[] stbl = box("stbl", stsd(), stsz(new long[0]), stsc(), stco());
+        byte[] minf = box("minf", stbl), mdhd = box("mdhd", new byte[24]), tkhd = box("tkhd", new byte[84]);
+        byte[] mdia = box("mdia", mdhd, hdlr("soun"), minf);
+        check(media("dup-mdia.m4a", mp4(new byte[0], box("trak", tkhd, mdia, mdia))) == INVALID, "a track with two mdia boxes is kept");
+        check(media("dup-minf.m4a", mp4(new byte[0], box("trak", tkhd, box("mdia", mdhd, hdlr("soun"), minf, box("minf"))))) == INVALID,
+                "a track with a second, incomplete minf box is kept");
+        check(media("dup-stbl.m4a", mp4(new byte[0], box("trak", tkhd, box("mdia", mdhd, hdlr("soun"), box("minf", stbl, stbl))))) == INVALID,
+                "a track with two stbl boxes is kept");
+        byte[] shared = page(2, 0, 0, new int[]{OPUS_HEAD.length, OPUS_TAGS.length}, concat(OPUS_HEAD, OPUS_TAGS));
+        check(media("shared-page.opus", shared) == INVALID, "OpusTags on the OpusHead page, no audio packet; kept");
+        check(media("head-granule.opus", concat(packetPage(2, 960, 0, OPUS_HEAD), packetPage(0, 0, 1, OPUS_TAGS))) == INVALID,
+                "a nonzero granule on the OpusHead page, no audio packet; kept");
     }
 
     private static int[] concatInts(int[]... parts) {
@@ -464,7 +431,7 @@ public final class RecordingMediaChecks {
         try {
             mp4Checks();
             oggChecks();
-            emptyFileChecks();
+            ambiguousChecks();
             try {
                 RecordingMedia.check(new File(folder, "x.wav"));
                 check(false, "an unsupported extension was judged");
