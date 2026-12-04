@@ -688,7 +688,7 @@ class SeenTraceHook(
     companion object {
         const val PREF_KEY = "seen_trace"
         private const val TAG = "SeenTraceHook"
-        private const val DEBUG = true
+        private const val DEBUG = false
 
         private const val DOT_TAG = "waex_seen_trace"
         private const val DOT_GLYPH = "●" // ●
