@@ -19,7 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +67,8 @@ fun BootloaderSpooferScreen() {
     var reportSource by remember { mutableStateOf("") }
     var reportCachedAt by remember { mutableStateOf(0L) }
     val cacheValidMs = 60 * 60 * 1_000L // 1 hour
+    var bootProbe by remember { mutableStateOf<BootloaderSpooferFeature.BootProbe?>(null) }
+    var showBoot by remember { mutableStateOf(false) }
 
     fun isReportCacheValid(forCustom: Boolean): Boolean {
         val expectedSource = if (forCustom) "custom" else "managed"
@@ -144,6 +148,10 @@ fun BootloaderSpooferScreen() {
         if (BootloaderSpooferFeature.getManagedKeyboxXml(context).isBlank()) {
             refreshManagedKeybox()
         }
+    }
+
+    LaunchedEffect(Unit) {
+        bootProbe = withContext(Dispatchers.IO) { BootloaderSpooferFeature.readDeviceBootState(context) }
     }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -252,6 +260,8 @@ fun BootloaderSpooferScreen() {
                     }
                 }
             }
+
+            BootloaderStatusCard(probe = bootProbe, onClick = { showBoot = true })
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -386,6 +396,348 @@ fun BootloaderSpooferScreen() {
         isLoading = verifying,
         onDismiss = { showReport = false; if (!verifying) report = null }
     )
+    if (showBoot) BootloaderSheet(
+        probe = bootProbe,
+        onDismiss = { showBoot = false }
+    )
+}
+
+@Composable
+private fun BootloaderStatusCard(
+    probe: BootloaderSpooferFeature.BootProbe?,
+    onClick: () -> Unit
+) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val clean = probe?.isClean == true
+    val known = probe != null && (probe.deviceLocked != null || probe.verifiedBootState != null)
+    val accent = when {
+        probe == null -> colors.onSurfaceVariant
+        clean -> colors.success
+        known -> colors.warning
+        else -> colors.onSurfaceVariant
+    }
+    val statusText = when {
+        probe == null -> "…"
+        clean -> UiText.get(R.string.waex_ui_boot_locked_verified, "Locked & verified")
+        known -> UiText.get(R.string.waex_ui_boot_unlocked, "Unlocked / not verified")
+        else -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+    }
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (probe != null && known && !clean) WaexIcons.Warning else WaexIcons.Security,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_bootloader_status, "Bootloader status"),
+                    style = typography.titleMd,
+                    color = colors.onSurface
+                )
+                Text(statusText, style = typography.bodyMd, color = accent)
+            }
+            Icon(
+                imageVector = WaexIcons.ChevronRight,
+                contentDescription = UiText.get(R.string.waex_ui_tap_for_attestation_report, "Tap for the full attestation report"),
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BootloaderSheet(
+    probe: BootloaderSpooferFeature.BootProbe?,
+    onDismiss: () -> Unit
+) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val clean = probe?.isClean == true
+    val known = probe != null && (probe.deviceLocked != null || probe.verifiedBootState != null)
+    val accent = when {
+        probe == null -> colors.onSurfaceVariant
+        clean -> colors.success
+        known -> colors.warning
+        else -> colors.onSurfaceVariant
+    }
+
+    WaexModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = WaexSheetHorizontalMargin)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_bootloader_and_attestation, "Bootloader & attestation"),
+                    style = typography.headlineMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceDim)
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = WaexIcons.Clear,
+                        contentDescription = UiText.get(R.string.waex_ui_close, "Close"),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            val verdict = when {
+                probe == null -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+                clean -> UiText.get(R.string.waex_ui_boot_locked_verified, "Locked & verified")
+                known -> UiText.get(R.string.waex_ui_boot_unlocked, "Unlocked / not verified")
+                else -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+            }
+            Surface(
+                shape = radius.cardShape,
+                color = accent.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = if (clean) WaexIcons.Success else WaexIcons.Security,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Text(
+                        verdict,
+                        style = typography.titleMd,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                }
+            }
+
+            if (probe == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    WaexCircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp, color = colors.primary)
+                }
+            } else {
+                Text(
+                    UiText.get(R.string.waex_ui_boot_state, "BOOT STATE"),
+                    style = typography.labelLg,
+                    color = colors.primary
+                )
+                Surface(
+                    shape = radius.cardShape,
+                    color = colors.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_device_locked, "Device locked"),
+                            when (probe.deviceLocked) {
+                                true -> UiText.get(R.string.waex_ui_yes, "Yes")
+                                false -> UiText.get(R.string.waex_ui_no, "No")
+                                else -> "—"
+                            },
+                            valueColor = when (probe.deviceLocked) {
+                                true -> colors.success
+                                false -> colors.warning
+                                else -> colors.onSurfaceVariant
+                            }
+                        )
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_verified_boot, "Verified boot"),
+                            verifiedBootLabel(probe.verifiedBootState),
+                            valueColor = when (probe.verifiedBootState) {
+                                0 -> colors.success
+                                1 -> colors.warning
+                                2, 3 -> colors.error
+                                else -> colors.onSurfaceVariant
+                            }
+                        )
+                        if (probe.attested) {
+                            InfoRow(
+                                UiText.get(R.string.waex_ui_security_level, "Security level"),
+                                securityLevelLabel(probe.securityLevel)
+                            )
+                            probe.attestationVersion?.let {
+                                InfoRow(UiText.get(R.string.waex_ui_attestation_version, "Attestation version"), it.toString())
+                            }
+                        }
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_read_via, "Read via"),
+                            if (probe.attested) UiText.get(R.string.waex_ui_source_hardware, "Hardware key attestation")
+                            else UiText.get(R.string.waex_ui_source_properties, "System properties")
+                        )
+                        if (probe.verifiedBootHash.isNotBlank()) {
+                            InfoRow(
+                                UiText.get(R.string.waex_ui_verified_boot_hash, "Verified boot hash"),
+                                probe.verifiedBootHash,
+                                mono = true
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    UiText.get(R.string.waex_ui_certificate_chain, "CERTIFICATE CHAIN"),
+                    style = typography.labelLg,
+                    color = colors.primary
+                )
+                if (probe.chain.isEmpty()) {
+                    Text(
+                        UiText.get(R.string.waex_ui_no_attestation_chain, "This device did not return a hardware attestation chain. The status above was read from system properties."),
+                        style = typography.bodyMd,
+                        color = colors.onSurfaceVariant
+                    )
+                } else {
+                    probe.chain.forEachIndexed { index, cert ->
+                        CertCard(cert, index, probe.chain.size)
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = radius.fullShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text(UiText.get(R.string.waex_ui_done, "Done"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, valueColor: Color? = null, mono: Boolean = false) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            style = typography.bodyMd,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            value,
+            style = if (mono) typography.labelSm else typography.bodyMd,
+            fontFamily = if (mono) FontFamily.Monospace else null,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor ?: colors.onSurface,
+            modifier = Modifier.weight(1.4f)
+        )
+    }
+}
+
+@Composable
+private fun CertCard(cert: BootloaderSpooferFeature.CertInfo, index: Int, total: Int) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+    val role = when {
+        index == 0 -> UiText.get(R.string.waex_ui_cert_leaf, "Leaf (your device key)")
+        index == total - 1 -> UiText.get(R.string.waex_ui_cert_root, "Root")
+        else -> UiText.get(R.string.waex_ui_cert_intermediate, "Intermediate")
+    }
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "#${index + 1}  $role",
+                    style = typography.bodyMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(cert.keyAlgorithm, style = typography.labelSm, fontWeight = FontWeight.Bold, color = colors.primary)
+            }
+            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f), thickness = 0.5.dp)
+            InfoRow(UiText.get(R.string.waex_ui_cert_subject, "Subject"), cert.subject, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_issuer, "Issuer"), cert.issuer, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_serial, "Serial"), cert.serial, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_valid, "Valid"), "${cert.notBefore} → ${cert.notAfter}")
+            InfoRow("SHA-256", cert.sha256, mono = true)
+        }
+    }
+}
+
+@Composable
+private fun verifiedBootLabel(state: Int?): String = when (state) {
+    0 -> UiText.get(R.string.waex_ui_vb_verified, "Verified")
+    1 -> UiText.get(R.string.waex_ui_vb_self_signed, "Self-signed")
+    2 -> UiText.get(R.string.waex_ui_vb_unverified, "Unverified")
+    3 -> UiText.get(R.string.waex_ui_vb_failed, "Failed")
+    else -> "—"
+}
+
+@Composable
+private fun securityLevelLabel(level: Int?): String = when (level) {
+    0 -> UiText.get(R.string.waex_ui_sec_software, "Software")
+    1 -> UiText.get(R.string.waex_ui_sec_tee, "Trusted environment (TEE)")
+    2 -> UiText.get(R.string.waex_ui_sec_strongbox, "StrongBox")
+    else -> "—"
 }
 
 private fun sentenceCase(value: String): String {

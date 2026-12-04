@@ -1,0 +1,4 @@
+[Added]
+- A bootloader status card on the Keybox screen that reads your device's real
+  verified-boot state through hardware key attestation, and opens a full report
+  of the boot state and the attestation certificate chain.

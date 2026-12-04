@@ -1229,4 +1229,36 @@
     <string name="waex_ui_bubble_preview_incoming" formatted="false">"Hey! Did you try the new colors?"</string>
     <string name="waex_ui_bubble_preview_outgoing" formatted="false">"Yes, looks great 😄"</string>
     <string name="waex_ui_customize_bubble_colors" formatted="false">"Customize Bubble Colors"</string>
+    <string name="waex_ui_bootloader_status" formatted="false">"Bootloader status"</string>
+    <string name="waex_ui_boot_locked_verified" formatted="false">"Locked &amp; verified"</string>
+    <string name="waex_ui_boot_unlocked" formatted="false">"Unlocked / not verified"</string>
+    <string name="waex_ui_boot_status_unknown" formatted="false">"Status unknown"</string>
+    <string name="waex_ui_tap_for_attestation_report" formatted="false">"Tap for the full attestation report"</string>
+    <string name="waex_ui_bootloader_and_attestation" formatted="false">"Bootloader &amp; attestation"</string>
+    <string name="waex_ui_boot_state" formatted="false">"BOOT STATE"</string>
+    <string name="waex_ui_device_locked" formatted="false">"Device locked"</string>
+    <string name="waex_ui_verified_boot" formatted="false">"Verified boot"</string>
+    <string name="waex_ui_security_level" formatted="false">"Security level"</string>
+    <string name="waex_ui_attestation_version" formatted="false">"Attestation version"</string>
+    <string name="waex_ui_read_via" formatted="false">"Read via"</string>
+    <string name="waex_ui_source_hardware" formatted="false">"Hardware key attestation"</string>
+    <string name="waex_ui_source_properties" formatted="false">"System properties"</string>
+    <string name="waex_ui_verified_boot_hash" formatted="false">"Verified boot hash"</string>
+    <string name="waex_ui_certificate_chain" formatted="false">"CERTIFICATE CHAIN"</string>
+    <string name="waex_ui_cert_leaf" formatted="false">"Leaf (your device key)"</string>
+    <string name="waex_ui_cert_intermediate" formatted="false">"Intermediate"</string>
+    <string name="waex_ui_cert_root" formatted="false">"Root"</string>
+    <string name="waex_ui_cert_subject" formatted="false">"Subject"</string>
+    <string name="waex_ui_cert_issuer" formatted="false">"Issuer"</string>
+    <string name="waex_ui_cert_serial" formatted="false">"Serial"</string>
+    <string name="waex_ui_cert_valid" formatted="false">"Valid"</string>
+    <string name="waex_ui_cert_key" formatted="false">"Key"</string>
+    <string name="waex_ui_no_attestation_chain" formatted="false">"This device did not return a hardware attestation chain. The status above was read from system properties."</string>
+    <string name="waex_ui_vb_verified" formatted="false">"Verified"</string>
+    <string name="waex_ui_vb_self_signed" formatted="false">"Self-signed"</string>
+    <string name="waex_ui_vb_unverified" formatted="false">"Unverified"</string>
+    <string name="waex_ui_vb_failed" formatted="false">"Failed"</string>
+    <string name="waex_ui_sec_software" formatted="false">"Software"</string>
+    <string name="waex_ui_sec_tee" formatted="false">"Trusted environment (TEE)"</string>
+    <string name="waex_ui_sec_strongbox" formatted="false">"StrongBox"</string>
 </resources>
