@@ -1,0 +1,4 @@
+[Fixes]
+- A call recording cut off by a WhatsApp crash is finished a few seconds after the crash,
+  not only after the phone restarts.
+- A failed recorder stop no longer deletes the recorded file.

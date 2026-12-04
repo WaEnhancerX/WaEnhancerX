@@ -3,8 +3,10 @@ package com.waenhancer.xposed.features.media;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.MediaRecorder;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.NonNull;
@@ -25,6 +27,8 @@ import java.io.FileDescriptor;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +63,27 @@ public final class CallRecordingHook extends BaseFeature {
     private volatile String outputPath;
     private volatile String outputName;
     private volatile String outputCallId;
+    private volatile String outputRecordingId;
+    // Writer tokens of rows not settled yet, by recording id; a restarted provider gets the same token.
+    private final Map<String, Binder> unsettled = new ConcurrentHashMap<>();
+    // The provider process that watches each writer; a writer is handed over only to a provider that lacks it.
+    private final Map<String, IBinder> watchedBy = new ConcurrentHashMap<>();
+    // Held strongly: Android drops a death link once the proxy object it belongs to is collected.
+    private volatile IBinder provider;
+    private volatile IBinder.DeathRecipient providerWatch;
+    // Guards the fields below, provider and providerWatch: the provider last heard from, linked or not, and one pending hand-over.
+    private final Object providerLock = new Object();
+    private IBinder lastProvider;
+    private ScheduledFuture<?> pendingHandOver;
+    private int failedHandOvers;
+    // Failed hand-overs and links are tried again after 1, 2, 4... seconds, at most this many times in a row.
+    private static final int MAX_FAILED_HAND_OVERS = 8;
+    private static final long MAX_RETRY_MS = 60_000L;
+    // Writers per hand-over call, so one Binder transaction stays small however many rows wait.
+    private static final int MAX_BATCH = 32;
+    // A new recording asks the provider which rows still wait once this many writers are unsettled; doubles while they stay live.
+    private static final int RECONCILE_AT = 16;
+    private volatile int reconcileAt = RECONCILE_AT;
 
     public CallRecordingHook(@NonNull Context context, @NonNull ClassLoader classLoader,
                              @NonNull SharedPreferences prefs) {
@@ -77,7 +102,115 @@ public final class CallRecordingHook extends BaseFeature {
             if (installed) return;
             installHooks();
             installed = true;
+            // This process may follow a crash; the provider finishes calls whose writer is gone.
+            worker.execute(this::requestRecovery);
         }
+    }
+
+    private void requestRecovery() {
+        try {
+            Bundle response = HookProviderIpc.call(context, "recover_call_recordings", null, null);
+            if (response == null || !response.getBoolean("success")) {
+                XposedBridge.log(TAG + " recovery failed; errors="
+                        + (response == null ? "no provider" : response.getInt("errors")));
+            }
+        } catch (Throwable failure) {
+            XposedBridge.log(TAG + " recovery failed: " + failure.getClass().getSimpleName());
+        }
+    }
+
+    /** Links once to a provider process while a recording is unsettled; its death hands every unsettled writer to the next one. False when the link failed. */
+    private boolean linkProvider(IBinder next) {
+        synchronized (providerLock) {
+            if (next == null) return false;
+            lastProvider = next;
+            if (next == provider) return true;
+            unwatchProvider();
+            IBinder.DeathRecipient died = () -> {
+                synchronized (providerLock) { if (provider == next) unwatchProvider(); }
+                scheduleHandOver(0);
+            };
+            try {
+                next.linkToDeath(died, 0);
+            } catch (Throwable failure) {
+                return false;
+            }
+            provider = next;
+            providerWatch = died;
+            return true;
+        }
+    }
+
+    private void unwatchProvider() {
+        synchronized (providerLock) {
+            IBinder linked = provider;
+            IBinder.DeathRecipient watch = providerWatch;
+            provider = null;
+            providerWatch = null;
+            if (linked != null) try { linked.unlinkToDeath(watch, 0); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
+        }
+    }
+
+    /** At most one hand-over is pending; more requests join it. */
+    private void scheduleHandOver(long delayMs) {
+        synchronized (providerLock) {
+            if (pendingHandOver != null) return;
+            try { pendingHandOver = worker.schedule(this::handOver, delayMs, TimeUnit.MILLISECONDS); }
+            catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
+        }
+    }
+
+    private void retryHandOver() {
+        int failures;
+        synchronized (providerLock) { failures = ++failedHandOvers; }
+        if (failures > MAX_FAILED_HAND_OVERS) XposedBridge.log(TAG + " hand-over failed; the next recording tries again");
+        else scheduleHandOver(Math.min(1000L << (failures - 1), MAX_RETRY_MS));
+    }
+
+    /**
+     * Hands the unsettled writers the last provider lacks to it, at most {@link #MAX_BATCH} per call; drops writers whose rows
+     * no longer wait or are not ours. Done only once the provider that answered watches every unsettled writer, sent or not.
+     */
+    private void handOver() {
+        IBinder known;
+        synchronized (providerLock) { pendingHandOver = null; known = lastProvider; }
+        Bundle writers = new Bundle();
+        int sent = 0;
+        for (Map.Entry<String, Binder> writer : unsettled.entrySet()) {
+            if (sent == MAX_BATCH) break;
+            if (known != null && known.isBinderAlive() && watchedBy.get(writer.getKey()) == known) continue;
+            writers.putBinder(writer.getKey(), writer.getValue());
+            sent++;
+        }
+        IBinder next = known;
+        boolean answered = true;
+        if (sent > 0) {
+            Bundle request = new Bundle();
+            request.putBundle("writers", writers);
+            Bundle response = null;
+            // A failed call is tried again later (retryHandOver), which also covers a passing database error.
+            try { response = HookProviderIpc.call(context, "watch_call_recordings", null, request); }
+            catch (Throwable failure) { XposedBridge.log(TAG + " watch failed: " + failure.getClass().getSimpleName()); }
+            next = response == null ? null : response.getBinder("provider");
+            if (next == null) { retryHandOver(); return; }
+            List<String> watched = response.getStringArrayList("watched"), settled = response.getStringArrayList("settled"),
+                    refused = response.getStringArrayList("refused");
+            if (watched != null) for (String id : watched) if (unsettled.containsKey(id)) watchedBy.put(id, next);
+            // The provider no longer waits on settled rows, and refused rows are not ours: their tokens prove nothing any more.
+            if (settled != null) for (String id : settled) { unsettled.remove(id); watchedBy.remove(id); }
+            if (refused != null) for (String id : refused) { unsettled.remove(id); watchedBy.remove(id); }
+            // Unlisted rows could not be judged yet (ERROR); they keep their tokens.
+            answered = watched != null && settled != null && refused != null && watched.size() + settled.size() + refused.size() == sent;
+            reconcileAt = Math.max(RECONCILE_AT, 2 * unsettled.size());
+        }
+        if (unsettled.isEmpty()) { unwatchProvider(); return; }
+        if (!linkProvider(next)) { retryHandOver(); return; }
+        boolean complete = true;
+        for (String id : unsettled.keySet()) complete &= watchedBy.get(id) == next;
+        if (complete) { synchronized (providerLock) { failedHandOvers = 0; } return; }
+        // A full batch that was all answered goes on at once; anything else, such as a provider that changed meanwhile, backs off.
+        if (answered && sent == MAX_BATCH) scheduleHandOver(0);
+        else retryHandOver();
     }
 
     private void installHooks() {
@@ -258,6 +391,8 @@ public final class CallRecordingHook extends BaseFeature {
             request.putString("direction", expected.direction);
             request.putString("target_package", context.getPackageName());
             request.putLong("started_at", expected.startedAt);
+            Binder writer = new Binder();
+            request.putBinder("writer", writer);
             Bundle response = HookProviderIpc.call(context,
                     "create_call_recording", null, request);
             if (response == null) throw new IllegalStateException("WAEX storage bridge unavailable");
@@ -265,6 +400,19 @@ public final class CallRecordingHook extends BaseFeature {
                     ? response.getParcelable("descriptor", ParcelFileDescriptor.class)
                     : response.getParcelable("descriptor");
             outputPath = response.getString("path");
+            outputRecordingId = response.getString("recording_id");
+            if (outputRecordingId != null) {
+                IBinder created = response.getBinder("provider");
+                // Too many unsettled writers: ask the provider again about all of them, so tokens of settled rows go.
+                if (unsettled.size() >= reconcileAt) watchedBy.clear();
+                unsettled.put(outputRecordingId, writer);
+                if (created != null) watchedBy.put(outputRecordingId, created);
+                synchronized (providerLock) { failedHandOvers = 0; }
+                // A working provider is a chance to hand over the writers an earlier hand-over missed.
+                boolean missing = false;
+                for (String id : unsettled.keySet()) missing |= watchedBy.get(id) != created;
+                if (!linkProvider(created) || missing) scheduleHandOver(0);
+            }
             if (destination == null) throw new IllegalStateException("Could not open output file");
 
             boolean preferCallAudio = prefs.getBoolean("call_recording_use_root", false);
@@ -292,7 +440,7 @@ public final class CallRecordingHook extends BaseFeature {
                 XposedBridge.log(TAG + " start failed: " + failure.getClass().getSimpleName());
             }
             recording.set(false);
-            closeDestination(true);
+            closeDestination(true, false, false);
         }
     }
 
@@ -321,21 +469,23 @@ public final class CallRecordingHook extends BaseFeature {
         if (!recording.getAndSet(false)) return;
         MediaRecorder active = recorder;
         recorder = null;
-        boolean valid = false;
+        boolean stopped = false, released = false;
         try {
             if (active != null) {
                 active.stop();
-                valid = true;
+                stopped = true;
             }
         } catch (Throwable failure) {
             XposedBridge.log(TAG + " stop failed: " + failure.getClass().getSimpleName());
         } finally {
             try {
                 if (active != null) active.release();
+                released = true;
             } catch (Throwable failure) {
                 XposedBridge.log(TAG + " release failed: " + failure.getClass().getSimpleName());
             } finally {
-                closeDestination(!valid);
+                // A failed stop() keeps the file; the provider decides from its content.
+                closeDestination(false, stopped, released);
             }
         }
     }
@@ -349,31 +499,54 @@ public final class CallRecordingHook extends BaseFeature {
         try { active.release(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
     }
 
-    private void closeDestination(boolean deleteInvalid) {
+    private void closeDestination(boolean deleteUnstarted, boolean stopped, boolean released) {
         ParcelFileDescriptor active = destination;
         destination = null;
-        try { if (active != null) active.close(); } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
-        if (deleteInvalid && outputPath != null) {
+        boolean closed = false;
+        try {
+            if (active != null) active.close();
+            closed = true;
+        } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
+        if (deleteUnstarted && outputPath != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("name", outputName);
+                request.putString("recording_id", outputRecordingId);
+                request.putString("call_id", outputCallId);
                 HookProviderIpc.call(context,
                         "delete_call_recording", null, request);
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         }
+        // An older provider returns no recording id; it finishes by call id.
         if (outputCallId != null) {
             try {
                 Bundle request = new Bundle();
                 request.putString("call_id", outputCallId);
+                request.putString("recording_id", outputRecordingId);
                 request.putLong("ended_at", System.currentTimeMillis());
-                request.putBoolean("successful", !deleteInvalid);
-                HookProviderIpc.call(context,
-                        "finish_call_recording", null, request);
+                request.putBoolean("successful", stopped);
+                // Only all three succeeding proves the recorder no longer writes the file.
+                request.putBoolean("stopped", stopped);
+                request.putBoolean("released", released);
+                request.putBoolean("closed", closed);
+                Bundle response = HookProviderIpc.call(context, "finish_call_recording", null, request);
+                // A finish by recording id never changes a row twice, so a provider that died meanwhile hears it again.
+                if (response == null && outputRecordingId != null) response = HookProviderIpc.call(context, "finish_call_recording", null, request);
+                String outcome = response == null ? "no provider" : response.getString("outcome");
+                // Settled: the row changed, no longer records, or is not ours (final). ERROR keeps the token. An older provider only reports success.
+                boolean settled = response != null && (outcome == null ? response.getBoolean("success")
+                        : response.getBoolean("row_changed") || "NOT_RECORDING".equals(outcome) || "NOT_OWNED".equals(outcome));
+                if (settled && outputRecordingId != null) {
+                    watchedBy.remove(outputRecordingId);
+                    if (unsettled.remove(outputRecordingId) != null && unsettled.isEmpty()) unwatchProvider();
+                }
+                if (!settled && !deleteUnstarted) XposedBridge.log(TAG + " finish not settled: " + outcome);
             } catch (Throwable ignored) { HookErrors.swallowed("CallRecordingHook", ignored); }
         }
         outputPath = null;
         outputName = null;
         outputCallId = null;
+        outputRecordingId = null;
     }
 
     private static final class RecordingFormat {

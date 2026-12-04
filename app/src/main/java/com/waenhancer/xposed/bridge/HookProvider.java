@@ -203,16 +203,29 @@ public class HookProvider extends ContentProvider {
                         extras.getString("recording_id"), extras.getLong("ended_at", System.currentTimeMillis()), closed, app));
             }
 
-            if ("watch_call_recording".equals(method)) {
-                // This process restarted; the hook hands over its writer token again.
-                String recordingId = extras == null ? null : extras.getString("recording_id");
-                IBinder writer = extras == null ? null : extras.getBinder("writer");
+            if ("watch_call_recordings".equals(method)) {
+                // This process restarted or missed writers; the hook hands over its writer tokens in one call.
+                Bundle writers = extras == null ? null : extras.getBundle("writers");
                 String app = targetPackageForCaller(context, callerUid);
-                if (recordingId == null || writer == null || app == null) return writeResult(false);
-                // WRITER_ALIVE: now watched; ERROR: ask again later; any other outcome is final for this writer.
-                CallRecordingFinalizer.Outcome outcome = CallRecordingFinalizer.get(context).watch(recordingId, writer, app);
-                Bundle result = writeResult(outcome == CallRecordingFinalizer.Outcome.WRITER_ALIVE);
-                result.putString("outcome", outcome.name());
+                if (writers == null || app == null) return writeResult(false);
+                CallRecordingFinalizer finalizer = CallRecordingFinalizer.get(context);
+                ArrayList<String> watched = new ArrayList<>(), settled = new ArrayList<>(), refused = new ArrayList<>();
+                for (String recordingId : writers.keySet()) {
+                    IBinder writer = writers.getBinder(recordingId);
+                    try {
+                        // Settled: the row no longer waits for a writer; refused: not the caller's. The hook drops both tokens.
+                        CallRecordingFinalizer.Outcome outcome = writer == null ? CallRecordingFinalizer.Outcome.ERROR : finalizer.watch(recordingId, writer, app);
+                        if (outcome == CallRecordingFinalizer.Outcome.WRITER_ALIVE) watched.add(recordingId);
+                        else if (outcome == CallRecordingFinalizer.Outcome.NOT_RECORDING) settled.add(recordingId);
+                        else if (outcome == CallRecordingFinalizer.Outcome.NOT_OWNED) refused.add(recordingId);
+                    } catch (RuntimeException failure) {
+                        // Neither, like ERROR: the hook keeps the token and tries again later.
+                    }
+                }
+                Bundle result = writeResult(true);
+                result.putStringArrayList("watched", watched);
+                result.putStringArrayList("settled", settled);
+                result.putStringArrayList("refused", refused);
                 result.putBinder("provider", PROCESS_TOKEN);
                 return result;
             }

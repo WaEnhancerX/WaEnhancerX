@@ -83,7 +83,7 @@ consenting participants and the normal module permissions/settings.
    Re-enabling alone must not start capture without a new confirmed active-call
    event.
 8. Exercise storage/recorder failures using a suitable test device. The call UI
-   must remain responsive; failed outputs must be removed; a later supported
+   must remain responsive; only zero-byte outputs may be removed; a later supported
    recording attempt must still work.
 9. Repeat relevant cases with M4A and, on supported Android versions, Opus. Test
    microphone, wired/Bluetooth routes and speakerphone separately. Confirm

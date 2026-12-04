@@ -20,7 +20,7 @@ public class RecorderCleanupProbe {
  static final String TAG="[probe]", BRIDGE_URI="fixture";
  final AtomicBoolean recording=new AtomicBoolean(false);
  MediaRecorder recorder; ParcelFileDescriptor destination;
- String outputPath,outputName,outputCallId; Context context=new Context();
+ String outputPath,outputName,outputCallId,outputRecordingId; java.util.Map<String,Object> unsettled=new java.util.HashMap<>(),watchedBy=new java.util.HashMap<>(); void unwatchProvider(){} Context context=new Context();
  static class MediaRecorder {
   boolean throwsOnStop,throwsOnRelease;int stops,releases,resets;
   void stop(){stops++;if(throwsOnStop)throw new RuntimeException("controlled stop failure");}
@@ -30,7 +30,7 @@ public class RecorderCleanupProbe {
  static class XposedBridge {static void log(String s){}}
  BODY
  static RecorderCleanupProbe fixture(boolean stopFails){
-  RecorderCleanupProbe p=new RecorderCleanupProbe();p.recording.set(true);p.recorder=new MediaRecorder();p.recorder.throwsOnStop=stopFails;p.destination=new ParcelFileDescriptor();p.outputPath="fixture/call.m4a";p.outputName="call.m4a";p.outputCallId="fixture-call";return p;
+  RecorderCleanupProbe p=new RecorderCleanupProbe();p.recording.set(true);p.recorder=new MediaRecorder();p.recorder.throwsOnStop=stopFails;p.destination=new ParcelFileDescriptor();p.outputPath="fixture/call.m4a";p.outputName="call.m4a";p.outputCallId="fixture-call";p.outputRecordingId="fixture-recording";return p;
  }
  public static void main(String[] args){
   for(boolean failure:new boolean[]{false,true}){
@@ -40,8 +40,8 @@ public class RecorderCleanupProbe {
    if(r.stops!=1||fd.closes!=1||p.recording.get())throw new AssertionError("bad fixture");
    if(r.releases!=1)throw new AssertionError("release omitted on stop failure");
    if(!failure && r.releases!=1)throw new AssertionError("success control failed");
-   if(p.context.deletes!=(failure?1:0))throw new AssertionError("unexpected deletion");
-   if(p.context.acquires!=p.context.closes || p.context.acquires!=(failure?2:1))throw new AssertionError("unstable provider reference leaked");
+   if(p.context.deletes!=0)throw new AssertionError("a stopped recording was deleted; the provider judges its content");
+   if(p.context.acquires!=p.context.closes || p.context.acquires!=1)throw new AssertionError("unstable provider reference leaked");
    if(p.context.finishes!=1||!Boolean.valueOf(!failure).equals(p.context.success))
     throw new AssertionError("recording completion notification omitted or incorrect");
   }
@@ -65,6 +65,7 @@ platform={
   public final java.util.Map<String,Object> values=new java.util.HashMap<>();
   public void putString(String k,String v){values.put(k,v);}public void putLong(String k,long v){values.put(k,v);}
   public void putBoolean(String k,boolean v){values.put(k,v);}
+  public boolean getBoolean(String k){return Boolean.TRUE.equals(values.get(k));}public String getString(String k){return (String)values.get(k);}
  }''',
  'android/content/Context.java':'''package android.content; import android.os.*;import android.net.Uri;
  public class Context {
@@ -74,9 +75,9 @@ platform={
   public Bundle call(String op,String arg,Bundle b){
    if("delete_call_recording".equals(op)){deletes++;return null;}
    if("finish_call_recording".equals(op)){
-    if(!"fixture-call".equals(b.values.get("call_id")) || !(b.values.get("ended_at") instanceof Long))
+    if(!"fixture-call".equals(b.values.get("call_id")) || !"fixture-recording".equals(b.values.get("recording_id")) || !(b.values.get("ended_at") instanceof Long))
      throw new AssertionError("Invalid recording completion metadata");
-    finishes++;success=(Boolean)b.values.get("successful");return null;
+    finishes++;success=(Boolean)b.values.get("successful");Bundle r=new Bundle();r.putString("outcome","COMPLETED");r.putBoolean("row_changed",true);return r;
    }
    throw new AssertionError("Unexpected recorder IPC: "+op);
   }
