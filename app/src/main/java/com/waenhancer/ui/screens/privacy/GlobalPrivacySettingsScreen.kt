@@ -186,7 +186,7 @@ fun GlobalPrivacySettingsScreen(
         listOf(
             "always_online", "online_status_indicator", "freeze_last_seen", "freezelastseen",
             "ghostmode_enabled", "ghostmode", "ghostmode_t", "ghostmode_r", "typing_privacy",
-            "hide_read_receipts", "hideread_group", "blueonreply", "seentick", "hide_delivery_receipts", "hide_seen_receipts", "hideonceseen",
+            "hide_read_receipts", "hideread_group", "blueonreply", "seentick", "hide_delivery_receipts", "hide_seen_receipts", "hideonceseen", "seen_trace",
             "stealth_status_view", "autonext_status", "toast_viewed_status",
             "anti_view_once", "downloadviewonce", "download_view_once",
             "bypass_screenshot_restriction",
@@ -619,7 +619,8 @@ fun GlobalPrivacySettingsScreen(
                                     item.key == "blueonreply" ||
                                     item.key == "seentick" ||
                                     item.key == "hide_seen_receipts" ||
-                                    item.key == "hideonceseen"
+                                    item.key == "hideonceseen" ||
+                                    item.key == "seen_trace"
                                 )
                             val isHideReadEnabled = settingsState["hide_read_receipts"] ?: false
                             val isCustomEmojiKey = item.key == "custom_emojis" || item.key == "custom_emoji_enabled" || item.key == "disable_defemojis"

@@ -69,6 +69,7 @@ public class BlueOnReplyHook extends BaseFeature {
     // Bound retained constructor arguments and never route one chat's read receipts to another.
     private static final PendingReadReceiptStore<ReadJobRecipe> PENDING_JOBS =
             new PendingReadReceiptStore<>(128, MAX_MANUAL_READ_JOBS);
+    private static volatile BlueOnReplyHook INSTANCE;
     private static volatile Constructor<?> sendReadConstructor;
     private static volatile Method enqueueJobMethod;
     private static volatile Class<?> managerClass;
@@ -112,6 +113,7 @@ public class BlueOnReplyHook extends BaseFeature {
 
     @Override
     public void hook() throws Throwable {
+        INSTANCE = this;
         initializeReadReceiptDispatcher();
         hookMessageSend();
         hookConversationMenu();
@@ -562,16 +564,48 @@ public class BlueOnReplyHook extends BaseFeature {
                 covered.addAll(idsOf(recipe));
             }
         }
-        return sent + sendOwedFromLedger(key, covered, enqueue, manager);
+        return sent + sendOwedFromLedger(key, covered, enqueue, manager, null);
     }
 
-    private int sendOwedFromLedger(String key, Set<String> covered, Method enqueue, Object manager) {
+    /**
+     * Sends read receipts for exactly the given message IDs of one chat — the owed (red) ones the
+     * user picked from the selection menu. Reuses the explicit-grant dispatch, so the receipts go
+     * out even while Hide blue ticks is on and are marked sent in the ledger (which flips the Seen
+     * Trace dot to green). Returns jobs enqueued, 0 when nothing was owed, or a negative value
+     * while Hide delivered / Ghost Mode still withholds the chat. Never call on the main thread.
+     */
+    public static int sendReadReceiptsForIds(String jid, java.util.Collection<String> messageIds) {
+        BlueOnReplyHook self = INSTANCE;
+        if (self == null || messageIds == null || messageIds.isEmpty()) return 0;
+        return self.dispatchOwedForIds(jid, new HashSet<>(messageIds));
+    }
+
+    private int dispatchOwedForIds(String jid, Set<String> onlyIds) {
+        String key = canonicalJid(jid);
+        if (key == null) return 0;
+        // Match the manual button: Hide delivered / Ghost Mode keep receipts owed, never partial.
+        if (getPrivacy().appliesTo(context, PrivacyToggle.HIDE_DELIVERY, key)) return SEND_BLOCKED;
+        Method enqueue = enqueueJobMethod;
+        Object manager = getOrFindJobManager();
+        if (enqueue == null || manager == null) return 0;
+        // Owed rows are per-message with their group sender, so filtering by ID is exact.
+        return sendOwedFromLedger(key, new HashSet<>(), enqueue, manager, onlyIds);
+    }
+
+    /**
+     * Sends read receipts owed on {@code key}. When {@code onlyIds} is non-null, only those
+     * message IDs are sent (used by Seen Trace to clear the red dots the user selected); null
+     * sends every owed receipt for the chat.
+     */
+    private int sendOwedFromLedger(String key, Set<String> covered, Method enqueue, Object manager,
+                                   Set<String> onlyIds) {
         Constructor<?> ctor = sendReadConstructor;
         if (ctor == null) return 0;
         // Group rows need their sender; rows without one stay owed rather than be misaddressed.
         Map<String, List<HideSeenStore.PendingRead>> batches = new LinkedHashMap<>();
         for (HideSeenStore.PendingRead row : UnsentReadLedger.owed(context, key, MAX_LEDGER_SEND)) {
             if (covered.contains(row.messageId)) continue;
+            if (onlyIds != null && !onlyIds.contains(row.messageId)) continue;
             boolean group = row.chat.endsWith("@g.us");
             if (group && row.participant == null) continue;
             batches.computeIfAbsent(row.chat + "\n" + (group ? row.participant : ""),
