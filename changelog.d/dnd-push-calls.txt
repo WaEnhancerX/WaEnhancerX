@@ -1,2 +1,0 @@
-[Fixes]
-- Do Not Disturb now also stops calls announced by push notification.

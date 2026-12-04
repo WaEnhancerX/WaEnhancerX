@@ -1,3 +1,0 @@
-[Fixes]
-- "Delete for Everyone" is offered in the delete dialog for messages up to three
-  days old.

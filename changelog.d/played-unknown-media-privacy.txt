@@ -1,3 +1,0 @@
-[Fixes]
-- Hiding "played" receipts for voice notes and view once now keeps working when
-  WhatsApp cannot tell the media type.

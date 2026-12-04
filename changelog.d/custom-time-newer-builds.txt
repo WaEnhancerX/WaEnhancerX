@@ -1,2 +1,0 @@
-[Fixes]
-- Custom timestamps work on newer WhatsApp builds.

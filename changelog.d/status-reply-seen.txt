@@ -1,2 +1,0 @@
-[Improvements]
-- With "Blue Tick on Reply", replying to a status now marks that status as seen.

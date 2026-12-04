@@ -1,3 +1,0 @@
-[Fixes]
-- Features no longer fail to load when WhatsApp is updated while it is still
-  running.
