@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "channel": "beta",
-  "updated_at": "2026-12-04T13:13:04Z",
+  "updated_at": "2026-12-04T13:13:50Z",
   "releases": [
     {
-      "tag": "2.1.0-beta-2",
+      "tag": "20100502-2.1.0-beta-2",
       "version_name": "2.1.0-beta-2",
       "version_code": 20100502,
       "published_at": "2026-12-04T13:12:49Z",
-      "html_url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/tag/2.1.0-beta-2",
+      "html_url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/tag/20100502-2.1.0-beta-2",
       "assets": [
         {
           "name": "WaEnhancerX-v2.1.0-beta-2_debug.apk",
-          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_debug.apk",
+          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/20100502-2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_debug.apk",
           "size": 10229560,
           "sha256": "bb37aa9e5a4b083464168657e916fe855a01583e6db3a826e775fb2cfe467d2d"
         },
         {
           "name": "WaEnhancerX-v2.1.0-beta-2_release.apk",
-          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_release.apk",
+          "url": "https://github.com/Xposed-Modules-Repo/com.waenhancer/releases/download/20100502-2.1.0-beta-2/WaEnhancerX-v2.1.0-beta-2_release.apk",
           "size": 10328402,
           "sha256": "b23c3bb90cbb67096c796878e43cb88c4c47b7f3ea9dc9a0a2fa2824ec4ed3dc"
         }
