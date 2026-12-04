@@ -50,6 +50,7 @@ public class ChatLimitsBypassHook extends BaseFeature {
         hookPinnedLimit();
         hookForwardLimit();
         hookRevokeTimeLimit();
+        hookRevokeDialogClock();
     }
 
     private void hookPinnedLimit() {
@@ -521,6 +522,14 @@ public class ChatLimitsBypassHook extends BaseFeature {
             }
         } catch (Throwable t) {
             XposedBridge.log(TAG + " Error hooking revoke time window: " + t.getMessage());
+        }
+    }
+
+    private void hookRevokeDialogClock() {
+        try {
+            new RevokeDialogClock(context, classLoader, this::isRevokeAllMessagesEnabled).install();
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " Error hooking delete dialog clock: " + t.getClass().getSimpleName());
         }
     }
 

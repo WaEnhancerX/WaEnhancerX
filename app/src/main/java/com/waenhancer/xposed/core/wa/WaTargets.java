@@ -372,6 +372,22 @@ public final class WaTargets {
                 "voip/callStateChangedOnUIThread");
     }
 
+    /**
+     * Handles a call announced by push notification, which reaches the app without passing through
+     * the message handler. Optional: absent builds only lose this second path.
+     */
+    @Nullable
+    public static Method incomingCallPush(@NonNull Context context, @NonNull ClassLoader loader) {
+        return DexSearchEngine.getInstance().findMethodWithCache(context, loader,
+                "waex_wa_incoming_call_push_v1",
+                (bridge, cl) -> {
+                    List<MethodData> matches = bridge.findMethod(FindMethod.create().matcher(MethodMatcher.create()
+                            .addUsingString("CallingIncomingPushObserver/postPushPayloadWithPing",
+                                    StringMatchType.Equals)));
+                    return matches.size() == 1 ? matches.get(0).getMethodInstance(cl) : null;
+                });
+    }
+
     // ─── Helpers ─────────────────────────────────────────────────────────
 
     @NonNull

@@ -16,6 +16,8 @@ import org.luckypray.dexkit.result.MethodData;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Central, type-safe registry for WhatsApp MobileConfig/AB property overrides. */
@@ -55,12 +57,13 @@ public final class PropsOverrideHook extends BaseFeature {
             Method integerGetter = findFallbackGetter("waex_props_integer_method", "Unknown IntField");
             Method floatGetter = findFallbackGetter("waex_props_float_method", "Unknown FloatField");
             Method stringGetter = findFallbackGetter("waex_props_string_method", "Unknown StringField");
-            Method resolver = findCentralResolver(booleanGetter);
-            if (resolver != null) {
-                hookInstalled = hookPropertyMethod(resolver);
-                return;
-            }
-            boolean hooked = hookPropertyMethod(booleanGetter);
+            Method resolver = booleanGetter == null ? null : selectResolver(
+                    booleanGetter.getDeclaringClass().getDeclaredMethods(),
+                    booleanGetter.getDeclaringClass());
+            // The getters stay hooked beside the resolver: newer builds read some properties
+            // without passing through it, and applying the same override twice changes nothing.
+            boolean hooked = hookPropertyMethod(resolver);
+            hooked |= hookPropertyMethod(booleanGetter);
             hooked |= hookPropertyMethod(integerGetter);
             hooked |= hookPropertyMethod(floatGetter);
             hooked |= hookPropertyMethod(stringGetter);
@@ -103,22 +106,40 @@ public final class PropsOverrideHook extends BaseFeature {
         }
     }
 
-    private static Method findCentralResolver(Method fallbackGetter) {
-        if (fallbackGetter == null) return null;
-        Method selected = null;
-        Class<?> propsClass = fallbackGetter.getDeclaringClass();
-        for (Method candidate : propsClass.getDeclaredMethods()) {
-            Class<?>[] types = candidate.getParameterTypes();
-            if (!Modifier.isStatic(candidate.getModifiers())
-                    || candidate.getReturnType() != Object.class
-                    || types.length < 4
-                    || types[1] != propsClass
-                    || types[types.length - 2] != int.class
-                    || types[types.length - 1] != boolean.class) continue;
-            if (selected != null) return null; // Ambiguous host contract: use safe fallbacks.
-            selected = candidate;
+    /**
+     * Picks the method every property read funnels through. Older builds declare it as a static
+     * helper receiving the props object; newer builds made it a private instance method taking a
+     * boxed integer second. An ambiguous match selects nothing, leaving only the typed getters.
+     */
+    static Method selectResolver(Method[] declared, Class<?> propsClass) {
+        List<Method> statics = new ArrayList<>();
+        List<Method> instances = new ArrayList<>();
+        for (Method candidate : declared) {
+            if (candidate.getReturnType() != Object.class) continue;
+            if (Modifier.isStatic(candidate.getModifiers())) {
+                if (isStaticResolver(candidate.getParameterTypes(), propsClass)) statics.add(candidate);
+            } else if (isInstanceResolver(candidate.getParameterTypes())) {
+                instances.add(candidate);
+            }
         }
-        return selected;
+        if (statics.size() > 1) {
+            statics.removeIf(method -> method.getParameterTypes()[2] != Integer.class);
+        }
+        if (statics.size() == 1) return statics.get(0);
+        return instances.size() == 1 ? instances.get(0) : null;
+    }
+
+    private static boolean isStaticResolver(Class<?>[] types, Class<?> propsClass) {
+        int count = types.length;
+        return count >= 4 && types[1] == propsClass
+                && types[count - 2] == int.class && types[count - 1] == boolean.class;
+    }
+
+    private static boolean isInstanceResolver(Class<?>[] types) {
+        int count = types.length;
+        if (count < 5 || types[1] != Integer.class) return false;
+        if (types[count - 1] == int.class) return true;
+        return types[count - 1] == boolean.class && types[count - 2] == int.class;
     }
 
     private static boolean hookPropertyMethod(Method method) {

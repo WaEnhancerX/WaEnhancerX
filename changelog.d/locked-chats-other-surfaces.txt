@@ -1,0 +1,3 @@
+[Fixes]
+- Locked chats are now also hidden from the calls tab, status updates, status
+  playback and missed call notifications.

@@ -9,6 +9,7 @@ import com.waenhancer.xposed.core.VersionGuard;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.waenhancer.xposed.core.FeatureLoadingNotifier;
 import com.waenhancer.xposed.core.RestartPromptController;
 import com.waenhancer.xposed.features.updates.WhatsAppUpdateSheet;
 
@@ -85,6 +86,9 @@ public final class ActivityTracker implements Application.ActivityLifecycleCallb
         sCurrentActivity = new WeakReference<>(activity);
         try {
             VersionGuard.onTargetActivityResumed(activity);
+        } catch (Throwable ignored) { HookErrors.swallowed("ActivityTracker", ignored); }
+        try {
+            FeatureLoadingNotifier.dismissLeftover(activity);
         } catch (Throwable ignored) { HookErrors.swallowed("ActivityTracker", ignored); }
         try {
             WhatsAppUpdateSheet.onTargetActivityResumed(activity);
