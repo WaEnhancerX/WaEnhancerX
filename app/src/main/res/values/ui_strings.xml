@@ -1261,4 +1261,23 @@
     <string name="waex_ui_sec_software" formatted="false">"Software"</string>
     <string name="waex_ui_sec_tee" formatted="false">"Trusted environment (TEE)"</string>
     <string name="waex_ui_sec_strongbox" formatted="false">"StrongBox"</string>
+    <string name="waex_ui_module_combinations" formatted="false">"Module combinations"</string>
+    <string name="waex_ui_module_combos_entry" formatted="false">"Recommended module combinations"</string>
+    <string name="waex_ui_module_combos_intro" formatted="false">"Pick one root provider and one Zygisk provider, then add the integrity tools. These are the known-good setups — mixing anything outside them breaks integrity."</string>
+    <string name="waex_ui_combo_recommended" formatted="false">"RECOMMENDED SETUPS"</string>
+    <string name="waex_ui_combo_avoid" formatted="false">"DO NOT COMBINE"</string>
+    <string name="waex_ui_combo_gives" formatted="false">"Gives"</string>
+    <string name="waex_ui_benefit_basic_device" formatted="false">"Basic + Device integrity"</string>
+    <string name="waex_ui_benefit_strong" formatted="false">"Basic + Device + Strong integrity (hardware attestation)"</string>
+    <string name="waex_ui_combo_magisk_device" formatted="false">"Magisk — Device integrity"</string>
+    <string name="waex_ui_combo_magisk_strong" formatted="false">"Magisk — Strong integrity"</string>
+    <string name="waex_ui_combo_ksu_strong" formatted="false">"KernelSU — Strong integrity"</string>
+    <string name="waex_ui_combo_apatch_strong" formatted="false">"APatch — Strong integrity"</string>
+    <string name="waex_ui_combo_whatsapp_note" formatted="false">"WAEX's own keybox already covers WhatsApp in its own process. Tricky Store is only needed if you also want system-wide hardware attestation for other apps."</string>
+    <string name="waex_ui_combo_disclaimer" formatted="false">"These are third-party Magisk / KernelSU / APatch modules. Install them at your own discretion."</string>
+    <string name="waex_ui_avoid_pif_usnf" formatted="false">"Play Integrity Fix + Universal SafetyNet Fix — they hook the same paths and clash. USNF is obsolete; use Play Integrity Fix alone."</string>
+    <string name="waex_ui_avoid_two_zygisk" formatted="false">"Magisk Zygisk + Zygisk Next together — two Zygisk implementations conflict. Enable only one."</string>
+    <string name="waex_ui_avoid_two_root" formatted="false">"Two root providers (e.g. Magisk + KernelSU) — unsupported and causes bootloops."</string>
+    <string name="waex_ui_avoid_bad_keybox" formatted="false">"Tricky Store with an invalid or revoked keybox — Strong integrity fails. Use a valid keybox or leave it off."</string>
+    <string name="waex_ui_avoid_multi_fingerprint" formatted="false">"More than one fingerprint spoofer — fingerprints collide and Device integrity fails."</string>
 </resources>

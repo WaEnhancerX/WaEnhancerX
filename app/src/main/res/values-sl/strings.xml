@@ -90,7 +90,7 @@
     <string name="title_tasker_guide">Vodnik za integracijo s Taskerjem</string>
     <string name="title_tasker_history">Zgodovina izvajanja v Taskerju</string>
     <string name="title_audio_ai_summary">Povzetek zvoka in umetne inteligence</string>
-    <string name="title_bootloader_spoofer">Keybox</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Stanje sistema</string>
     <string name="title_changelog">Seznam sprememb</string>
     <string name="title_per_contact_privacy">Zasebnost po stikih</string>
@@ -273,7 +273,7 @@
     <string name="feat_supported_versions_desc">Upravljanje preverjenih različic WhatsApp in WA Business ter nadomestnih znakov</string>
     <string name="feat_bypass_version_check_title">Onemogoči preverjanje različice</string>
     <string name="feat_bypass_version_check_desc">Onemogočanje preverjanje podprte različice WhatsAppa</string>
-    <string name="feat_bootloader_spoofer_title">Keybox</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
     <string name="feat_bootloader_spoofer_desc">Uporabite upravljani ali lastni Keybox za uspešno prestajanje preverjanj celovitosti WhatsApp</string>
     <string name="feat_license_verification_title">Preveri aktivacijo in licenco</string>
     <string name="feat_license_verification_desc">Upravljanje vnosa in preverjanja licenčnega ključa</string>

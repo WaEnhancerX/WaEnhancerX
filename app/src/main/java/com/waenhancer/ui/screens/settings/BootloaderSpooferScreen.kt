@@ -69,6 +69,7 @@ fun BootloaderSpooferScreen() {
     val cacheValidMs = 60 * 60 * 1_000L // 1 hour
     var bootProbe by remember { mutableStateOf<BootloaderSpooferFeature.BootProbe?>(null) }
     var showBoot by remember { mutableStateOf(false) }
+    var showModules by remember { mutableStateOf(false) }
 
     fun isReportCacheValid(forCustom: Boolean): Boolean {
         val expectedSource = if (forCustom) "custom" else "managed"
@@ -179,7 +180,7 @@ fun BootloaderSpooferScreen() {
     Scaffold(
         topBar = {
             WaexTopBar(
-                UiText.get(R.string.feat_bootloader_spoofer_title, "Keybox"),
+                UiText.get(R.string.feat_bootloader_spoofer_title, "Keybox & Bootloader"),
                 onBackClick = { nav.popBack() }
             )
         },
@@ -398,7 +399,11 @@ fun BootloaderSpooferScreen() {
     )
     if (showBoot) BootloaderSheet(
         probe = bootProbe,
-        onDismiss = { showBoot = false }
+        onDismiss = { showBoot = false },
+        onShowModules = { showBoot = false; showModules = true }
+    )
+    if (showModules) ModuleCombinationsSheet(
+        onDismiss = { showModules = false }
     )
 }
 
@@ -469,7 +474,8 @@ private fun BootloaderStatusCard(
 @Composable
 private fun BootloaderSheet(
     probe: BootloaderSpooferFeature.BootProbe?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onShowModules: () -> Unit
 ) {
     val colors = WaexTheme.colors
     val typography = WaexTheme.typography
@@ -642,6 +648,19 @@ private fun BootloaderSheet(
                 }
             }
 
+            OutlinedButton(
+                onClick = onShowModules,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = WaexIcons.Extension,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(UiText.get(R.string.waex_ui_module_combos_entry, "Recommended module combinations"))
+            }
+
             Button(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -654,6 +673,204 @@ private fun BootloaderSheet(
                 )
             ) {
                 Text(UiText.get(R.string.waex_ui_done, "Done"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModuleCombinationsSheet(onDismiss: () -> Unit) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val recommended = listOf(
+        Triple(
+            UiText.get(R.string.waex_ui_combo_magisk_device, "Magisk — Device integrity"),
+            listOf("Magisk", "Zygisk", "Play Integrity Fix"),
+            UiText.get(R.string.waex_ui_benefit_basic_device, "Basic + Device integrity")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_magisk_strong, "Magisk — Strong integrity"),
+            listOf("Magisk", "Zygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_ksu_strong, "KernelSU — Strong integrity"),
+            listOf("KernelSU", "Zygisk Next / ReZygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_apatch_strong, "APatch — Strong integrity"),
+            listOf("APatch", "Zygisk Next / ReZygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        )
+    )
+
+    val avoid = listOf(
+        UiText.get(R.string.waex_ui_avoid_pif_usnf, "Play Integrity Fix + Universal SafetyNet Fix — they hook the same paths and clash. USNF is obsolete; use Play Integrity Fix alone."),
+        UiText.get(R.string.waex_ui_avoid_two_zygisk, "Magisk Zygisk + Zygisk Next together — two Zygisk implementations conflict. Enable only one."),
+        UiText.get(R.string.waex_ui_avoid_two_root, "Two root providers (e.g. Magisk + KernelSU) — unsupported and causes bootloops."),
+        UiText.get(R.string.waex_ui_avoid_bad_keybox, "Tricky Store with an invalid or revoked keybox — Strong integrity fails. Use a valid keybox or leave it off."),
+        UiText.get(R.string.waex_ui_avoid_multi_fingerprint, "More than one fingerprint spoofer — fingerprints collide and Device integrity fails.")
+    )
+
+    WaexModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = WaexSheetHorizontalMargin)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_module_combinations, "Module combinations"),
+                    style = typography.headlineMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceDim)
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = WaexIcons.Clear,
+                        contentDescription = UiText.get(R.string.waex_ui_close, "Close"),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_module_combos_intro, "Pick one root provider and one Zygisk provider, then add the integrity tools. These are the known-good setups — mixing anything outside them breaks integrity."),
+                style = typography.bodyMd,
+                color = colors.onSurfaceVariant
+            )
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_recommended, "RECOMMENDED SETUPS"),
+                style = typography.labelLg,
+                color = colors.success
+            )
+            recommended.forEach { (title, modules, benefit) ->
+                ComboCard(title, modules, benefit)
+            }
+
+            Surface(
+                shape = radius.cardShape,
+                color = colors.primaryContainer,
+                contentColor = colors.primary,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(WaexIcons.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(
+                        UiText.get(R.string.waex_ui_combo_whatsapp_note, "WAEX's own keybox already covers WhatsApp in its own process. Tricky Store is only needed if you also want system-wide hardware attestation for other apps."),
+                        style = typography.bodyMd,
+                        color = colors.onSurface
+                    )
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_avoid, "DO NOT COMBINE"),
+                style = typography.labelLg,
+                color = colors.error
+            )
+            Surface(
+                shape = radius.cardShape,
+                color = colors.surfaceContainerLow,
+                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    avoid.forEach { reason ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = WaexIcons.Clear,
+                                contentDescription = null,
+                                tint = colors.error,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .padding(top = 1.dp)
+                            )
+                            Text(reason, style = typography.bodyMd, color = colors.onSurface, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_disclaimer, "These are third-party Magisk / KernelSU / APatch modules. Install them at your own discretion."),
+                style = typography.labelSm,
+                color = colors.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = radius.fullShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text(UiText.get(R.string.waex_ui_done, "Done"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComboCard(title: String, modules: List<String>, benefit: String) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.success.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = typography.titleMd, fontWeight = FontWeight.Bold, color = colors.onSurface)
+            Text(
+                modules.joinToString("   +   "),
+                style = typography.bodyMd,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.primary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "${UiText.get(R.string.waex_ui_combo_gives, "Gives")}:",
+                    style = typography.labelSm,
+                    color = colors.onSurfaceVariant
+                )
+                Text(benefit, style = typography.labelSm, color = colors.success, fontWeight = FontWeight.SemiBold)
             }
         }
     }
