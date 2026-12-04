@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Yanıt Üzerine Mavi"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Yanıt Üzerine Mavi"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Gönderilen Mavi Tikler"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Bootloader Sahteciliği ve Bütünlük"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox ve Bütünlük"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Her İkisi (Bilgi Ekranı ve Üç Nokta Menüsü)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Alt Kenar Boşluğu"</string>
     <string name="waex_ui_brightness" formatted="false">"Parlaklık"</string>
@@ -272,7 +272,7 @@ Değişiklikleri uygulamak için WhatsApp yeniden başlatılsın mı?"</string>
     <string name="waex_ui_edit_filter" formatted="false">"Filtreyi Düzenle"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"Düzenlenmiş Mesaj Geçmişi"</string>
     <string name="waex_ui_enable" formatted="false">"Etkinleştir"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Bootloader Spoofer'ı Etkinleştir"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Keybox'ı etkinleştir"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Özel Sürümleri Etkinleştir"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Yüzen Alt Çubuğu Etkinleştir"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Kişiye Özel Gizliliği Etkinleştir"</string>
@@ -690,7 +690,7 @@ Desteklenmeyen bir uygulamayı seçmek ve sürüm dalını otomatik olarak kayde
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Hemen hat meşgul sinyalini simüle et"</string>
     <string name="waex_ui_slide_down" formatted="false">"Aşağı Kaydır"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Şık çerçeveli katı temalı yüzen hap"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"WhatsApp bütünlük kontrollerinde kullanılan kilitli ve doğrulanmış önyükleme durumunu taklit et"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"WhatsApp bütünlük kontrollerinin doğrulanmış bir cihaz görmesi için bir Keybox uygulayın"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Taklitçi Çalışma Zamanı"</string>
     <string name="waex_ui_stable" formatted="false">"Kararlı"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Standart Mikrofon"</string>

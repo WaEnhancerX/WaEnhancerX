@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"उत्तर पर नीला"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"उत्तर पर नीला"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"ब्लू टिक भेजा गया"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"बूटलोडर स्पूफ़िंग और सत्यनिष्ठा"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox और अखंडता"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"दोनों (जानकारी स्क्रीन और 3-बिंदु मेनू)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"निचला मार्जिन"</string>
     <string name="waex_ui_brightness" formatted="false">"चमक"</string>
@@ -272,7 +272,7 @@
     <string name="waex_ui_edit_filter" formatted="false">"फ़िल्टर संपादित करें"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"संपादित संदेश इतिहास"</string>
     <string name="waex_ui_enable" formatted="false">"सक्षम करें"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"बूटलोडर स्पूफर सक्षम करें"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Keybox सक्षम करें"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"कस्टम संस्करण सक्षम करें"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"फ़्लोटिंग बॉटम बार सक्षम करें"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"प्रति-संपर्क गोपनीयता सक्षम करें"</string>
@@ -690,7 +690,7 @@
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"तत्काल लाइन व्यस्त टोन का अनुकरण करता है"</string>
     <string name="waex_ui_slide_down" formatted="false">"नीचे स्लाइड करें"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"चिकनी रूपरेखा के साथ ठोस थीम वाली फ्लोटिंग गोली"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"WhatsApp अखंडता जांच द्वारा उपयोग की गई लॉक और सत्यापित बूट स्थिति को खराब करें"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Keybox लागू करें ताकि WhatsApp की अखंडता जाँच को सत्यापित डिवाइस दिखे"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"स्पूफ़र रनटाइम"</string>
     <string name="waex_ui_stable" formatted="false">"स्थिर"</string>
     <string name="waex_ui_standard_mic" formatted="false">"मानक माइक"</string>
