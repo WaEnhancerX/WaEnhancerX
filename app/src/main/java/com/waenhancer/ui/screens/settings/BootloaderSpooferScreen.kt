@@ -70,6 +70,7 @@ fun BootloaderSpooferScreen() {
     var bootProbe by remember { mutableStateOf<BootloaderSpooferFeature.BootProbe?>(null) }
     var showBoot by remember { mutableStateOf(false) }
     var showModules by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     fun isReportCacheValid(forCustom: Boolean): Boolean {
         val expectedSource = if (forCustom) "custom" else "managed"
@@ -181,7 +182,27 @@ fun BootloaderSpooferScreen() {
         topBar = {
             WaexTopBar(
                 UiText.get(R.string.feat_bootloader_spoofer_title, "Keybox & Bootloader"),
-                onBackClick = { nav.popBack() }
+                onBackClick = { nav.popBack() },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(
+                                imageVector = WaexIcons.MoreVert,
+                                contentDescription = UiText.get(R.string.waex_ui_module_combinations, "Module combinations")
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(UiText.get(R.string.waex_ui_module_combos_entry, "Recommended module combinations")) },
+                                leadingIcon = { Icon(WaexIcons.Extension, contentDescription = null) },
+                                onClick = { menuOpen = false; showModules = true }
+                            )
+                        }
+                    }
+                }
             )
         },
         containerColor = colors.background
@@ -399,8 +420,7 @@ fun BootloaderSpooferScreen() {
     )
     if (showBoot) BootloaderSheet(
         probe = bootProbe,
-        onDismiss = { showBoot = false },
-        onShowModules = { showBoot = false; showModules = true }
+        onDismiss = { showBoot = false }
     )
     if (showModules) ModuleCombinationsSheet(
         onDismiss = { showModules = false }
@@ -474,8 +494,7 @@ private fun BootloaderStatusCard(
 @Composable
 private fun BootloaderSheet(
     probe: BootloaderSpooferFeature.BootProbe?,
-    onDismiss: () -> Unit,
-    onShowModules: () -> Unit
+    onDismiss: () -> Unit
 ) {
     val colors = WaexTheme.colors
     val typography = WaexTheme.typography
@@ -646,19 +665,6 @@ private fun BootloaderSheet(
                         CertCard(cert, index, probe.chain.size)
                     }
                 }
-            }
-
-            OutlinedButton(
-                onClick = onShowModules,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = WaexIcons.Extension,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(UiText.get(R.string.waex_ui_module_combos_entry, "Recommended module combinations"))
             }
 
             Button(
