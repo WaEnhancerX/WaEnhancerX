@@ -1,24 +1,6 @@
 {
   "schema": 1,
   "channel": "nightly",
-  "fragments": [
-    "bootloader-status-card.txt",
-    "custom-time-newer-builds.txt",
-    "delete-for-everyone-dialog.txt",
-    "dexkit-after-host-update.txt",
-    "dnd-push-calls.txt",
-    "edit-original-key-resolution.txt",
-    "keybox-apply.txt",
-    "loading-notification-stuck.txt",
-    "locked-chats-other-surfaces.txt",
-    "meta-ai-more-surfaces.txt",
-    "played-unknown-media-privacy.txt",
-    "props-override-newer-builds.txt",
-    "seen-trace.txt",
-    "status-reply-seen.txt",
-    "target-prefs-backup.txt",
-    "whatsapp-2-26-47.txt",
-    "wire-dead-conversation-switches.txt"
-  ],
-  "notes": "[Added]\n- A bootloader status card on the Keybox & Bootloader screen that reads your device's real verified-boot state through hardware key attestation, and opens a full report of the boot state and the attestation certificate chain.\n- A recommended module combinations guide that lists the known-good root, Zygisk and integrity module setups and flags the combinations to avoid.\n- Seen Trace puts a small dot on each message you receive: green when your blue tick was sent and red when it was held back, so you can tell at a glance which read receipts actually went out.\n- Select one or more messages and tap \"Send blue tick\" to release the blue ticks for any of them whose read receipt was still being held back.\n- Backup app settings (Module settings): export one installed WhatsApp's portable preferences to a backup file named after its package, then restore them into another WhatsApp clone or a fresh reinstall, instead of setting everything up by hand. Appearance, chats, notifications, data usage and auto-download all carry over; privacy, account/registration and chat-backup settings are deliberately left out so a restore never hijacks another install's account or privacy. The target is force-stopped before a restore so it reloads the settings on next launch. The screen lists exactly what is and is not included, and it is searchable from the in-app search.\n- Support for WhatsApp 2.26.47.xx.\n\n[Fixes]\n- Custom timestamps work on newer WhatsApp builds.\n- \"Delete for Everyone\" is offered in the delete dialog for messages up to three days old.\n- Features no longer fail to load when WhatsApp is updated while it is still running.\n- Do Not Disturb now also stops calls announced by push notification.\n- Edit history no longer links an edited message to the wrong original, and tries again when the edit details arrive late.\n- The keybox now applies in release and tester builds, not only debug ones, so WhatsApp integrity checks use it as intended.\n- The \"Preparing features\" notification no longer stays stuck.\n- Locked chats are now also hidden from the calls tab, status updates, status playback and missed call notifications.\n- Hiding \"played\" receipts for voice notes and view once now keeps working when WhatsApp cannot tell the media type.\n- Settings that change WhatsApp's own options apply again on newer WhatsApp builds.\n- \"Remove See More\" now shows long messages in full.\n- \"Remove Stamp from Copied Messages\" now copies several messages without the date and name before each one.\n- \"Show chat broadcast icon\" now marks messages received through a broadcast list.\n\n[Improvements]\n- Renamed the feature to \"Keybox & Bootloader\".\n- The feature is now presented as \"Keybox\" with a managed (cloud) keybox by default and the option to import a custom one.\n- \"Remove Meta AI\" removes more Meta AI features, including search, voice and image generation.\n- With \"Blue Tick on Reply\", replying to a status now marks that status as seen.\n"
+  "fragments": [],
+  "notes": ""
 }
