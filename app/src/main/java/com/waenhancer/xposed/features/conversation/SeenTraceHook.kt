@@ -26,8 +26,10 @@ import com.waenhancer.app.R
 import com.waenhancer.utils.UiText
 import com.waenhancer.xposed.core.BaseFeature
 import com.waenhancer.xposed.core.db.HideSeenStore
+import com.waenhancer.xposed.core.devkit.DexSearchEngine
 import com.waenhancer.xposed.core.wa.WaJid
 import com.waenhancer.xposed.core.wa.WaMessage
+import com.waenhancer.xposed.features.homescreen.MenuIconLoader
 import com.waenhancer.xposed.features.privacy.BlueOnReplyHook
 import com.waenhancer.xposed.utils.ActivityTracker
 import com.waenhancer.xposed.utils.HookErrors
@@ -36,6 +38,9 @@ import com.waenhancer.xposed.utils.HostFields
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
+
+import org.luckypray.dexkit.query.FindMethod
+import org.luckypray.dexkit.query.matchers.MethodMatcher
 
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
@@ -82,6 +87,7 @@ class SeenTraceHook(
 
         hookConversationAdapter()
         hookSelectionMenu()
+        if (DEBUG) XposedBridge.log("$TAG installed (seen_trace on)")
     }
 
     // ─── Row binding ─────────────────────────────────────────────────────
@@ -132,44 +138,88 @@ class SeenTraceHook(
         val handler = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
-                    injectSelectionItem(param.thisObject as? Activity, param.args.getOrNull(0))
+                    injectSelectionItem(param.thisObject, param.args)
                 } catch (t: Throwable) {
                     HookErrors.swallowed(TAG, t)
                 }
             }
         }
-        XposedBridge.hookAllMethods(Activity::class.java, "onActionModeStarted", handler)
-        // AppCompat routes selection action modes through its own callback on some builds.
-        val appCompat = XposedHelpers.findClassIfExists(
-            "androidx.appcompat.app.AppCompatActivity", classLoader
-        )
-        if (appCompat != null) {
-            XposedBridge.hookAllMethods(appCompat, "onSupportActionModeStarted", handler)
+        var hooked = 0
+        for (method in findActionModeCallbackMethods()) {
+            try {
+                XposedBridge.hookMethod(method, handler)
+                hooked++
+            } catch (t: Throwable) {
+                HookErrors.swallowed(TAG, t)
+            }
         }
+        if (DEBUG) XposedBridge.log("$TAG hookSelectionMenu: hooked $hooked ActionMode.Callback methods")
     }
 
-    private fun injectSelectionItem(activity: Activity?, mode: Any?) {
-        if (activity == null || mode == null) return
+    /**
+     * Every `onCreateActionMode` / `onPrepareActionMode` in the app, found by signature only — a
+     * boolean method taking two parameters one of which is android.view.Menu. The obfuscated
+     * action-mode parameter type is never named, so this holds across WhatsApp versions. We hook
+     * them all and keep only the one whose callback actually owns selected messages.
+     */
+    private fun findActionModeCallbackMethods(): List<java.lang.reflect.Method> {
+        val result = DexSearchEngine.getInstance().findMethodsWithCache(
+            context, classLoader, "waex_seen_trace_actionmode_cb_v1"
+        ) { bridge, loader ->
+            val out = ArrayList<java.lang.reflect.Method>()
+            for (data in bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().returnType("boolean").paramCount(2)
+            ))) {
+                if (!data.paramTypeNames.contains("android.view.Menu")) continue
+                try {
+                    out.add(data.getMethodInstance(loader))
+                } catch (t: Throwable) {
+                    HookErrors.swallowed(TAG, t)
+                }
+            }
+            out.toTypedArray()
+        }
+        return result?.toList() ?: emptyList()
+    }
+
+    /**
+     * [callback] is the ActionMode.Callback instance (the hook's receiver) — it owns the selected
+     * messages directly. [args] are (ActionMode, Menu) in some order.
+     */
+    private fun injectSelectionItem(callback: Any?, args: Array<Any?>) {
+        if (callback == null) return
         if (!isEnabled(PREF_KEY, false)) return
+        val activity = ActivityTracker.getCurrentActivity() ?: return
         if (!activity.javaClass.simpleName.contains("Conversation")) return
 
-        val menu = XposedHelpers.callMethod(mode, "getMenu") as? Menu ?: return
+        val menu = args.firstOrNull { it is Menu } as? Menu ?: return
+        val mode = args.firstOrNull { it != null && it !is Menu }
+        // The selection lives on the callback (or the mode). An empty result means this is some
+        // other action mode (text selection, media) — leave it alone.
+        val selected = selectedMessages(callback, mode)
+        if (DEBUG) debugSelection("inject", callback, mode, selected)
+        if (selected.isEmpty()) return
         if (menu.findItem(MENU_SEND_SEEN) != null) return
-        // Only the message-selection mode exposes selected FMessages; the text-selection bar and
-        // any other action mode yield nothing, so we leave them untouched.
-        if (selectedMessages(mode, activity).isEmpty()) return
 
         val item = menu.add(0, MENU_SEND_SEEN, 0, UiText.get(R.string.waex_ui_send_blue_tick, "Send blue tick"))
-        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        val icon = MenuIconLoader.load(context, "ic_waex_mark_read")
+        if (icon != null) {
+            item.icon = icon
+        } else {
+            val id = context.resources.getIdentifier("ic_notif_mark_read", "drawable", "com.whatsapp")
+            if (id != 0) item.setIcon(id)
+        }
+        // Show as an icon alongside WhatsApp's own selection actions, like star/forward/delete.
+        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         item.setOnMenuItemClickListener {
-            onSendSeenClicked(activity, mode)
+            onSendSeenClicked(activity, callback, mode)
             true
         }
     }
 
-    private fun onSendSeenClicked(activity: Activity, mode: Any) {
+    private fun onSendSeenClicked(activity: Activity, callback: Any, mode: Any?) {
         val byChat = LinkedHashMap<String, MutableSet<String>>()
-        for (message in selectedMessages(mode, activity)) {
+        for (message in selectedMessages(callback, mode)) {
             val fromMe = WaMessage.isFromMe(message)
             if (fromMe == null || fromMe) continue
             val chat = WaMessage.remoteJid(message) ?: continue
@@ -177,11 +227,8 @@ class SeenTraceHook(
             if (id.isEmpty() || !isTrackableChat(chat)) continue
             byChat.getOrPut(chat) { HashSet() }.add(id)
         }
-        try {
-            XposedHelpers.callMethod(mode, "finish")
-        } catch (t: Throwable) {
-            HookErrors.swallowed(TAG, t)
-        }
+        if (DEBUG) XposedBridge.log("$TAG click byChat=${byChat.mapValues { it.value.size }}")
+        finishMode(mode)
 
         if (byChat.isEmpty()) {
             toast(activity, UiText.get(R.string.waex_ui_no_hidden_read_receipt_to_send, "No hidden read receipt to send"))
@@ -219,13 +266,13 @@ class SeenTraceHook(
      * full timeline is never mistaken for a selection, and an implausibly large container is
      * rejected by the same reasoning.
      *
-     * The action mode is scanned first: it chains to WhatsApp's selection callback, which owns
-     * exactly the selected set, so the full message list the activity holds is never in reach.
-     * The activity is only a fallback for builds that keep the selection elsewhere.
+     * The callback is scanned first: it owns exactly the selected set, so the full message list
+     * the activity holds is never in reach. The action mode is only a fallback.
      */
-    private fun selectedMessages(mode: Any, activity: Any): List<Any> {
-        val fromMode = scanRoot(mode)
-        return if (fromMode.isNotEmpty()) fromMode else scanRoot(activity)
+    private fun selectedMessages(callback: Any, mode: Any?): List<Any> {
+        val fromCallback = scanRoot(callback)
+        if (fromCallback.isNotEmpty()) return fromCallback
+        return if (mode != null) scanRoot(mode) else emptyList()
     }
 
     private fun scanRoot(root: Any): List<Any> {
@@ -233,6 +280,83 @@ class SeenTraceHook(
         val visited = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
         scanForSelection(root, 0, visited, out)
         return out
+    }
+
+    private fun finishMode(mode: Any?) {
+        if (mode == null) return
+        try {
+            XposedHelpers.callMethod(mode, "finish")
+        } catch (ignored: Throwable) {
+            // ActionMode.finish() may be obfuscated on this build; leaving the bar open is harmless.
+        }
+    }
+
+    private fun debugSelection(phase: String, callback: Any, mode: Any?, selected: List<Any>) {
+        try {
+            val summary = selected.joinToString(" | ") { m ->
+                "fromMe=${WaMessage.isFromMe(m)} id=${WaMessage.id(m)?.take(6)} chat=${WaMessage.remoteJid(m)?.take(14)}"
+            }
+            XposedBridge.log("$TAG DBG $phase cb=${callback.javaClass.simpleName} selected=${selected.size} [$summary]")
+            XposedBridge.log("$TAG DBG containers from callback:")
+            dumpContainers(callback, 0, Collections.newSetFromMap(IdentityHashMap()))
+            if (mode != null) {
+                XposedBridge.log("$TAG DBG containers from mode:")
+                dumpContainers(mode, 0, Collections.newSetFromMap(IdentityHashMap()))
+            }
+        } catch (t: Throwable) { HookErrors.swallowed(TAG, t) }
+    }
+
+    private fun dumpContainers(obj: Any?, depth: Int, visited: MutableSet<Any>) {
+        if (obj == null || depth > MAX_SCAN_DEPTH || !visited.add(obj)) return
+        var cls: Class<*>? = obj.javaClass
+        while (cls != null && cls != Any::class.java) {
+            for (field in try { HostFields.declared(cls) } catch (t: Throwable) { emptyArray<Field>() }) {
+                if (Modifier.isStatic(field.modifiers) || field.type.isPrimitive) continue
+                val value = try { field.get(obj) } catch (t: Throwable) { continue } ?: continue
+                val msgCount = when (value) {
+                    is Collection<*> -> value.count { it != null && WaMessage.key(it) != null }
+                    is Map<*, *> -> value.values.count { it != null && WaMessage.key(it) != null } +
+                        value.keys.count { it != null && WaMessage.key(it) != null }
+                    is SparseArray<*> -> (0 until value.size()).count { WaMessage.key(value.valueAt(it)) != null }
+                    is LongSparseArray<*> -> (0 until value.size()).count { WaMessage.key(value.valueAt(it)) != null }
+                    else -> -1
+                }
+                val total = sizeOf(value)
+                if (total in 1..20) {
+                    val sample = sampleElement(value)
+                    XposedBridge.log("$TAG DBG   ${cls!!.simpleName}.${field.name}: ${value.javaClass.simpleName} size=$total msgs=$msgCount el=${sample}")
+                }
+                if (msgCount < 0) {
+                    val tn = value.javaClass.name
+                    if (value !is Context && value !is android.content.res.Resources
+                        && (tn.startsWith("com.whatsapp") || tn.startsWith("X."))
+                    ) {
+                        dumpContainers(value, depth + 1, visited)
+                    }
+                }
+            }
+            cls = cls.superclass
+        }
+    }
+
+    private fun sizeOf(value: Any): Int = when (value) {
+        is Collection<*> -> value.size
+        is Map<*, *> -> value.size
+        is SparseArray<*> -> value.size()
+        is LongSparseArray<*> -> value.size()
+        else -> -1
+    }
+
+    private fun sampleElement(value: Any): String {
+        val e: Any? = when (value) {
+            is Collection<*> -> value.firstOrNull()
+            is Map<*, *> -> value.entries.firstOrNull()?.let { "${it.key?.javaClass?.simpleName}->${it.value?.javaClass?.simpleName}" }
+            is SparseArray<*> -> if (value.size() > 0) value.valueAt(0) else null
+            is LongSparseArray<*> -> if (value.size() > 0) value.valueAt(0) else null
+            else -> null
+        }
+        if (e is String) return "String"
+        return e?.javaClass?.simpleName ?: e?.toString() ?: "null"
     }
 
     private fun scanForSelection(obj: Any?, depth: Int, visited: MutableSet<Any>, out: MutableList<Any>) {
@@ -250,9 +374,12 @@ class SeenTraceHook(
                     is LongSparseArray<*> -> harvestLongSparse(value, out)
                     else -> {
                         // Recurse only into WhatsApp's own objects (a selection manager/controller),
-                        // never into framework types or collection internals.
+                        // never into framework types or collection internals — and never into a
+                        // Context/Activity, whose message list is the whole chat, not a selection.
                         val typeName = value.javaClass.name
-                        if (out.isEmpty() && (typeName.startsWith("com.whatsapp") || typeName.startsWith("X."))) {
+                        if (out.isEmpty() && value !is Context
+                            && (typeName.startsWith("com.whatsapp") || typeName.startsWith("X."))
+                        ) {
                             scanForSelection(value, depth + 1, visited, out)
                         }
                     }
@@ -561,6 +688,7 @@ class SeenTraceHook(
     companion object {
         const val PREF_KEY = "seen_trace"
         private const val TAG = "SeenTraceHook"
+        private const val DEBUG = true
 
         private const val DOT_TAG = "waex_seen_trace"
         private const val DOT_GLYPH = "●" // ●
