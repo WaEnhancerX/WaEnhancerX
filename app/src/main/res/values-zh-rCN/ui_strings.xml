@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"回复时显示蓝色"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"回复时显示蓝色"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"蓝色对勾已发送"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"引导加载程序伪装与完整性"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox 与完整性"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"两者（信息屏幕和三点菜单）"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"底部边距"</string>
     <string name="waex_ui_brightness" formatted="false">"亮度"</string>
@@ -272,7 +272,7 @@
     <string name="waex_ui_edit_filter" formatted="false">"编辑过滤器"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"编辑的消息历史"</string>
     <string name="waex_ui_enable" formatted="false">"启用"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"启用引导程序欺骗器"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"启用 Keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"启用自定义版本"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"启用浮动底部栏"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"启用按联系人隐私"</string>
@@ -690,7 +690,7 @@
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"模拟立即线路忙音"</string>
     <string name="waex_ui_slide_down" formatted="false">"向下滑动"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"具有时尚轮廓的纯色主题浮动药丸"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"模拟 WhatsApp 完整性检查使用的锁定和已验证启动状态"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"应用 Keybox，使 WhatsApp 完整性检查识别为已验证的设备"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"模拟器运行时"</string>
     <string name="waex_ui_stable" formatted="false">"稳定"</string>
     <string name="waex_ui_standard_mic" formatted="false">"标准麦克风"</string>

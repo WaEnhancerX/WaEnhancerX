@@ -1,4 +1,21 @@
 [Added]
+- Support for WA/WB upto 2.26.48.xx
+- Seen Trace puts a small dot on each message you receive: green when your blue
+  tick was sent and red when it was held back, so you can tell at a glance which
+  read receipts actually went out.
+- With Seen Trace, select one or more messages and tap "Send blue tick" to release
+  the blue ticks for the selected ones only.
+- A bootloader status card on the Keybox & Bootloader screen that reads your
+  device's real verified-boot state through hardware key attestation, and opens
+  a full report of the boot state and the attestation certificate chain.
+- A recommended module combinations guide that lists the known-good root, Zygisk
+  and integrity module setups and flags the combinations to avoid.
+- Backup app settings: export one WhatsApp's settings (appearance, chats,
+  notifications, data usage and auto-download) to a file, then restore them into
+  another WhatsApp clone or a fresh reinstall instead of setting everything up by
+  hand. Privacy, account/registration and chat-backup settings are left out so a
+  restore never carries over your account or privacy. The screen lists exactly
+  what is and is not included.
 - Hidden blue ticks are no longer lost. Every message whose blue tick was held back
   (by Ghost Mode, Hide Blue Ticks or Hide Delivered) is remembered, even after
   WhatsApp restarts.
@@ -14,6 +31,23 @@
 
 
 [Fixes]
+- Fixed custom timestamps not working on newer WhatsApp builds.
+- Fixed "Delete for Everyone" not being offered for messages up to three days old.
+- Fixed features failing to load when WhatsApp was updated while it was still running.
+- Fixed Do Not Disturb not silencing calls announced by a push notification.
+- Fixed edit history linking an edited message to the wrong original, and it now
+  tries again when the edit details arrive late.
+- Fixed the keybox applying only in debug builds; it now applies in release and
+  tester builds too, so WhatsApp integrity checks use it as intended.
+- Fixed the "Preparing features" notification sometimes staying stuck.
+- Fixed locked chats showing in the calls tab, status updates, status playback and
+  missed call notifications.
+- Fixed hiding "played" receipts stopping when WhatsApp could not tell the media type.
+- Fixed settings that change WhatsApp's own options not applying on newer builds.
+- Fixed "Remove See More" not showing long messages in full.
+- Fixed "Remove Stamp from Copied Messages" keeping the date and name when copying
+  several messages at once.
+- Fixed "Show chat broadcast icon" not marking messages received through a broadcast list.
 - Fixed WhatsApp crashing when someone deletes a message while Anti Delete is on.
 - Fixed Anti View Once also affecting view once photos and videos you send.
 - Fixed Freeze Last Seen turning on by itself when the online dot style was enabled.
@@ -42,6 +76,13 @@
 
 
 [Improvements]
+- Renamed the feature to "Keybox & Bootloader".
+- Keybox is now presented with a managed (cloud) keybox by default and the option
+  to import a custom one.
+- "Remove Meta AI" removes more Meta AI features, including search, voice and
+  image generation.
+- With "Blue Tick on Reply", replying to a status now marks that status as seen.
+- Improved Custom Theme Engine.
 - Privacy features are more stable and keep working better after WhatsApp updates.
 - Privacy features now always start with WhatsApp, so nothing slips through
   before you open a chat.
@@ -55,3 +96,7 @@
 - Larger text sizes fit better in the bottom bar and dashboard.
 - On-device transcription libraries are now downloaded only when needed.
 - VirusTotal scan results are attached to every release.
+
+
+[Removed]
+- Bootloader Spoofing feature due to some unfixable issues.

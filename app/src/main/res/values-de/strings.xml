@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Tasker-Integrationshandbuch</string>
     <string name="title_tasker_history">Tasker-Ausführungsverlauf</string>
     <string name="title_audio_ai_summary">Audio- und KI-Zusammenfassung</string>
-    <string name="title_bootloader_spoofer">Bootloader-Spoofer</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Systemzustand</string>
     <string name="title_changelog">Änderungsprotokoll</string>
     <string name="title_per_contact_privacy">Datenschutz pro Kontakt</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">Verifizierte WhatsApp- und WA Business-Versionen und Platzhalter verwalten</string>
     <string name="feat_bypass_version_check_title">Versionsprüfung deaktivieren</string>
     <string name="feat_bypass_version_check_desc">Deaktiviert die unterstützte Versionsprüfung von WhatsApp</string>
-    <string name="feat_bootloader_spoofer_title">Bootloader-Spoofer</string>
-    <string name="feat_bootloader_spoofer_desc">Verifizierte Boot-Bescheinigung für WhatsApp-Integritätsprüfungen fälschen</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">Verwende eine verwaltete oder eigene Keybox, um die WhatsApp-Integritätsprüfungen zu bestehen</string>
     <string name="feat_license_verification_title">Lizenzüberprüfung und -aktivierung</string>
     <string name="feat_license_verification_desc">Verwaltet die Eingabe und Validierung von Lizenzschlüsseln</string>
     <string name="feat_pro_features_unlock_title">Pro-Feature-Management</string>

@@ -84,7 +84,7 @@ public final class InternalLabels {
             case "Status Splitter": return UiText.get(R.string.waex_ui_status_splitter, "Status Splitter");
             case "File Size Spoofer": return UiText.get(R.string.feat_file_size_spoofer_title, "File Size Spoofer");
             case "Unlock WA Plus": return UiText.get(R.string.feat_unlock_premium_customization_title, "Unlock WA Plus");
-            case "Bootloader Spoofing & Integrity": return UiText.get(R.string.waex_ui_bootloader_spoofing_integrity, "Bootloader Spoofing & Integrity");
+            case "Bootloader Spoofing & Integrity": return UiText.get(R.string.waex_ui_bootloader_spoofing_integrity, "Keybox & Integrity");
             case "Chat Limits Bypass": return UiText.get(R.string.waex_ui_chat_limits_bypass, "Chat Limits Bypass");
             case "Double Tap Reaction": return UiText.get(R.string.waex_ui_double_tap_reaction, "Double Tap Reaction");
             case "MinorFixes": return UiText.get(R.string.waex_ui_minorfixes, "MinorFixes");
@@ -143,6 +143,7 @@ public final class InternalLabels {
             case "Anti Edit Messages": return UiText.get(R.string.waex_ui_anti_edit_messages, "Anti Edit Messages");
             case "Show as Deleted Message": return UiText.get(R.string.waex_ui_show_as_deleted, "Show as Deleted Message");
             case "Message Device Source": return UiText.get(R.string.waex_ui_message_device_source, "Message Device Source");
+            case "Seen Trace": return UiText.get(R.string.waex_ui_seen_trace, "Seen Trace");
             case "Minor Fixes": return UiText.get(R.string.waex_ui_minor_fixes, "Minor Fixes");
             case "Preserve Delete For Me": return UiText.get(R.string.waex_ui_preserve_delete_for_me, "Preserve Delete For Me");
             case "Copy Status Text": return UiText.get(R.string.waex_ui_copy_status_text, "Copy Status Text");

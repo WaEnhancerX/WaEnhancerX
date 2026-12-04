@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Panduan Integrasi Tasker</string>
     <string name="title_tasker_history">Riwayat Eksekusi Tasker</string>
     <string name="title_audio_ai_summary">Ringkasan Audio &amp; AI</string>
-    <string name="title_bootloader_spoofer">Spoofer Pemuat Boot</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Kesehatan Sistem</string>
     <string name="title_changelog">Catatan Perubahan</string>
     <string name="title_per_contact_privacy">Privasi Per Kontak</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">Kelola versi &amp; wildcard WhatsApp dan WA Business yang terverifikasi</string>
     <string name="feat_bypass_version_check_title">Nonaktifkan Pemeriksaan Versi</string>
     <string name="feat_bypass_version_check_desc">Menonaktifkan pemeriksaan versi WhatsApp yang didukung</string>
-    <string name="feat_bootloader_spoofer_title">Spoofer Pemuat Boot</string>
-    <string name="feat_bootloader_spoofer_desc">Pengesahan boot terverifikasi palsu untuk pemeriksaan integritas WhatsApp</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">Gunakan Keybox terkelola atau kustom untuk lolos pemeriksaan integritas WhatsApp</string>
     <string name="feat_license_verification_title">Verifikasi &amp; Aktivasi Lisensi</string>
     <string name="feat_license_verification_desc">Mengelola entri dan validasi kunci lisensi</string>
     <string name="feat_pro_features_unlock_title">Manajemen Fitur Pro</string>

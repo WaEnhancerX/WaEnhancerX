@@ -1,0 +1,5 @@
+[Fixes]
+- "Remove See More" now shows long messages in full.
+- "Remove Stamp from Copied Messages" now copies several messages without the
+  date and name before each one.
+- "Show chat broadcast icon" now marks messages received through a broadcast list.

@@ -1,0 +1,3 @@
+[Fixes]
+- Settings that change WhatsApp's own options apply again on newer WhatsApp
+  builds.

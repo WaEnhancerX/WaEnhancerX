@@ -98,7 +98,7 @@
     <string name="title_tasker_guide">Tasker Integration Guide</string>
     <string name="title_tasker_history">Tasker Execution History</string>
     <string name="title_audio_ai_summary">Audio &amp; AI Summary</string>
-    <string name="title_bootloader_spoofer">Bootloader Spoofer</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">System Health</string>
     <string name="title_changelog">Changelog</string>
     <string name="title_per_contact_privacy">Per Contact Privacy</string>
@@ -185,6 +185,8 @@
     <string name="feat_removeseemore_desc">Disable "See More" button and show all long messages</string>
     <string name="feat_message_device_source_title">Show Message Device Source</string>
     <string name="feat_message_device_source_desc">Shows whether a message was sent from the primary device or a linked device</string>
+    <string name="feat_seen_trace_title">Seen Trace</string>
+    <string name="feat_seen_trace_desc">Marks each received message with a dot: green when your read receipt was sent, red when it was withheld. Pairs with Hide Read Receipts / Ghost Mode.</string>
     <string name="feat_preserve_delete_for_me_title">Delete (for me)</string>
     <string name="feat_preserve_delete_for_me_desc">Retain messages locally when Delete for Me is selected</string>
     <string name="feat_removeforwardlimit_title">Remove Forward Limit</string>
@@ -361,8 +363,8 @@
     <string name="feat_supported_versions_desc">Manage verified WhatsApp and WA Business versions &amp; wildcards</string>
     <string name="feat_bypass_version_check_title">Disable Version Check</string>
     <string name="feat_bypass_version_check_desc">Disables the supported version check of WhatsApp</string>
-    <string name="feat_bootloader_spoofer_title">Bootloader Spoofer</string>
-    <string name="feat_bootloader_spoofer_desc">Spoof verified boot attestation for WhatsApp integrity checks</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">Use a managed or custom keybox to pass WhatsApp integrity checks</string>
     <string name="feat_license_verification_title">License Verification &amp; Activation</string>
     <string name="feat_license_verification_desc">Manages license key entry and validation</string>
     <string name="feat_pro_features_unlock_title">Pro Feature Management</string>

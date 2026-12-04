@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Modro ob odgovoru"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Modro ob odgovoru"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Modri kljukici poslano"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Ponarejanje zagonskega nalagalnika in integriteta"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox in celovitost"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Oboje (informacijski zaslon in meni s tremi pikami)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Spodnja meja"</string>
     <string name="waex_ui_brightness" formatted="false">"Svetlost"</string>
@@ -272,7 +272,7 @@ Za uporabo sprememb znova zaženite WhatsApp?"</string>
     <string name="waex_ui_edit_filter" formatted="false">"Uredi filter"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"Urejena zgodovina sporočil"</string>
     <string name="waex_ui_enable" formatted="false">"Omogoči"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Omogoči ponarejevalnik zagonskega nalagalnika"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Omogoči Keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Omogoči prilagojene različice"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Omogoči plavajočo spodnjo vrstico"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Omogoči zasebnost po stikih"</string>
@@ -690,7 +690,7 @@ Tapnite »Dodaj pravilo«, da izberete neprepoznano aplikacijo in samodejno regi
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Simulira takojšnjo zasedenost linije"</string>
     <string name="waex_ui_slide_down" formatted="false">"Spusti dol"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Trdna tematska lebdeča pilula s prefinjenim robom"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Ponaredi stanje zaklenjenega in preverjenega zagona, ki ga uporablja WhatsApp pri preverjanju celovitosti"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Uporabite Keybox, da preverjanja celovitosti WhatsApp vidijo preverjeno napravo"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Okolje časa izvajanja ponarejevalca"</string>
     <string name="waex_ui_stable" formatted="false">"Stabilno"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Standardni mikrofon"</string>
@@ -852,8 +852,10 @@ Znova zaženite WhatsApp, da uporabite spremembe?"</string>
     <string name="waex_ui_your_pro_license_is_active_and_hardwar" formatted="false">"Vaša Pro licenca je aktivna in vezana na strojno opremo."</string>
     <string name="waex_ui_your_whatsapp_version_1_s_is_not_in_th">"Vaša različica WhatsApp (%1$s) ni v preverjenem obsegu podprtih različic."</string>
     <plurals name="waex_recordings_deleted">
-        <item quantity="one">"Izbrisano snemanje %1$d"</item>
-        <item quantity="other">"Izbrisana snemanja %1$d"</item>
+        <item quantity="one">"Izbrisan je %1$d posnetek"</item>
+        <item quantity="two">"Izbrisana sta %1$d posnetka"</item>
+        <item quantity="few">"Izbrisani so %1$d posnetki"</item>
+        <item quantity="other">"Izbrisanih je %1$d posnetkov"</item>
     </plurals>
     <string name="waex_ui_urgent" formatted="false">"NUJNO"</string>
     <string name="waex_ui_important" formatted="false">"POMEMBNO"</string>

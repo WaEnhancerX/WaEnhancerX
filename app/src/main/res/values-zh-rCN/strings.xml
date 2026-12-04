@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Tasker 集成指南</string>
     <string name="title_tasker_history">Tasker 执行历史</string>
     <string name="title_audio_ai_summary">音频与 AI 摘要</string>
-    <string name="title_bootloader_spoofer">引导加载程序伪装</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">系统运行状况</string>
     <string name="title_changelog">更新日志</string>
     <string name="title_per_contact_privacy">按联系人设置隐私</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">管理已验证的 WhatsApp、WhatsApp Business 版本及通配符规则</string>
     <string name="feat_bypass_version_check_title">禁用版本检查</string>
     <string name="feat_bypass_version_check_desc">禁用 WhatsApp 支持版本检查</string>
-    <string name="feat_bootloader_spoofer_title">引导加载程序伪装</string>
-    <string name="feat_bootloader_spoofer_desc">伪装 WhatsApp 完整性检查所读取的引导加载程序锁定状态和启动验证信息</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">使用托管或自定义 Keybox 以通过 WhatsApp 完整性检查</string>
     <string name="feat_license_verification_title">许可证验证与激活</string>
     <string name="feat_license_verification_desc">管理许可证密钥输入与验证</string>
     <string name="feat_pro_features_unlock_title">Pro 功能管理</string>

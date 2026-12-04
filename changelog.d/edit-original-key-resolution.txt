@@ -1,0 +1,3 @@
+[Fixes]
+- Edit history no longer links an edited message to the wrong original, and tries
+  again when the edit details arrive late.

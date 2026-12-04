@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Руководство по интеграции Tasker</string>
     <string name="title_tasker_history">История выполнения Tasker</string>
     <string name="title_audio_ai_summary">Обзор аудио и искусственного интеллекта</string>
-    <string name="title_bootloader_spoofer">Спуфер загрузчика</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Состояние системы</string>
     <string name="title_changelog">Список изменений</string>
     <string name="title_per_contact_privacy">Конфиденциальность каждого контакта</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">Управление проверенными версиями и подстановочными знаками WhatsApp и WA Business.</string>
     <string name="feat_bypass_version_check_title">Отключить проверку версии</string>
     <string name="feat_bypass_version_check_desc">Отключает проверку поддерживаемой версии WhatsApp.</string>
-    <string name="feat_bootloader_spoofer_title">Спуфер загрузчика</string>
-    <string name="feat_bootloader_spoofer_desc">Поддельная аттестация загрузки для проверки целостности WhatsApp</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">Используйте управляемый или собственный Keybox, чтобы пройти проверки целостности WhatsApp</string>
     <string name="feat_license_verification_title">Проверка и активация лицензии</string>
     <string name="feat_license_verification_desc">Управляет вводом и проверкой лицензионного ключа.</string>
     <string name="feat_pro_features_unlock_title">Управление профессиональными функциями</string>

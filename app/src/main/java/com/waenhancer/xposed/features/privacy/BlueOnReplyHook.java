@@ -15,6 +15,9 @@ import androidx.annotation.NonNull;
 import com.waenhancer.xposed.core.BaseFeature;
 import com.waenhancer.xposed.core.devkit.DexSearchEngine;
 import com.waenhancer.xposed.core.db.HideSeenStore;
+import com.waenhancer.xposed.core.db.MessageStore;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import com.waenhancer.xposed.features.homescreen.MenuIconLoader;
 import com.waenhancer.xposed.utils.ActivityTracker;
 import com.waenhancer.xposed.utils.HookErrors;
@@ -61,9 +64,12 @@ public class BlueOnReplyHook extends BaseFeature {
     private static final String TAG = "[WAEX][BlueOnReply]";
     private static final String PREF_KEY = "blueonreply";
     private static final int MAX_MANUAL_READ_JOBS = 50;
+    private static final String SQL_QUOTED_ID = "SELECT q.key_id FROM message_quoted q "
+            + "JOIN message m ON m._id = q.message_row_id WHERE m.key_id = ? AND m.from_me = 1 LIMIT 1";
     // Bound retained constructor arguments and never route one chat's read receipts to another.
     private static final PendingReadReceiptStore<ReadJobRecipe> PENDING_JOBS =
             new PendingReadReceiptStore<>(128, MAX_MANUAL_READ_JOBS);
+    private static volatile BlueOnReplyHook INSTANCE;
     private static volatile Constructor<?> sendReadConstructor;
     private static volatile Method enqueueJobMethod;
     private static volatile Class<?> managerClass;
@@ -107,6 +113,7 @@ public class BlueOnReplyHook extends BaseFeature {
 
     @Override
     public void hook() throws Throwable {
+        INSTANCE = this;
         initializeReadReceiptDispatcher();
         hookMessageSend();
         hookConversationMenu();
@@ -205,7 +212,11 @@ public class BlueOnReplyHook extends BaseFeature {
                         // Use the outgoing job's actual recipient, not the Activity currently
                         // in the foreground: a queued send may belong to another conversation.
                         String remoteJid = extractOutgoingJobJid(param.thisObject);
-                        if (remoteJid != null) SEND_EXECUTOR.execute(() -> sendPendingReadJobs(remoteJid));
+                        String sentId = extractOutgoingJobId(param.thisObject);
+                        if (remoteJid != null) SEND_EXECUTOR.execute(() -> {
+                            sendRepliedStatusReceipt(sentId);
+                            sendPendingReadJobs(remoteJid);
+                        });
                     }
                 });
             }
@@ -413,7 +424,11 @@ public class BlueOnReplyHook extends BaseFeature {
     }
 
     public static boolean sendCapturedStatusReceipt(Object statusItem) {
-        String id = findStatusId(statusItem, new IdentityHashMap<>(), 0);
+        return sendStatusReceipt(findStatusId(statusItem, new IdentityHashMap<>(), 0));
+    }
+
+    /** Sends the suppressed receipt that covers exactly this status message, if there is one. */
+    private static boolean sendStatusReceipt(String id) {
         ReadJobRecipe recipe;
         synchronized (PENDING_STATUS_RECEIPTS) {
             // Never substitute the most recently captured receipt when the active playback
@@ -549,16 +564,48 @@ public class BlueOnReplyHook extends BaseFeature {
                 covered.addAll(idsOf(recipe));
             }
         }
-        return sent + sendOwedFromLedger(key, covered, enqueue, manager);
+        return sent + sendOwedFromLedger(key, covered, enqueue, manager, null);
     }
 
-    private int sendOwedFromLedger(String key, Set<String> covered, Method enqueue, Object manager) {
+    /**
+     * Sends read receipts for exactly the given message IDs of one chat — the owed (red) ones the
+     * user picked from the selection menu. Reuses the explicit-grant dispatch, so the receipts go
+     * out even while Hide blue ticks is on and are marked sent in the ledger (which flips the Seen
+     * Trace dot to green). Returns jobs enqueued, 0 when nothing was owed, or a negative value
+     * while Hide delivered / Ghost Mode still withholds the chat. Never call on the main thread.
+     */
+    public static int sendReadReceiptsForIds(String jid, java.util.Collection<String> messageIds) {
+        BlueOnReplyHook self = INSTANCE;
+        if (self == null || messageIds == null || messageIds.isEmpty()) return 0;
+        return self.dispatchOwedForIds(jid, new HashSet<>(messageIds));
+    }
+
+    private int dispatchOwedForIds(String jid, Set<String> onlyIds) {
+        String key = canonicalJid(jid);
+        if (key == null) return 0;
+        // Match the manual button: Hide delivered / Ghost Mode keep receipts owed, never partial.
+        if (getPrivacy().appliesTo(context, PrivacyToggle.HIDE_DELIVERY, key)) return SEND_BLOCKED;
+        Method enqueue = enqueueJobMethod;
+        Object manager = getOrFindJobManager();
+        if (enqueue == null || manager == null) return 0;
+        // Owed rows are per-message with their group sender, so filtering by ID is exact.
+        return sendOwedFromLedger(key, new HashSet<>(), enqueue, manager, onlyIds);
+    }
+
+    /**
+     * Sends read receipts owed on {@code key}. When {@code onlyIds} is non-null, only those
+     * message IDs are sent (used by Seen Trace to clear the red dots the user selected); null
+     * sends every owed receipt for the chat.
+     */
+    private int sendOwedFromLedger(String key, Set<String> covered, Method enqueue, Object manager,
+                                   Set<String> onlyIds) {
         Constructor<?> ctor = sendReadConstructor;
         if (ctor == null) return 0;
         // Group rows need their sender; rows without one stay owed rather than be misaddressed.
         Map<String, List<HideSeenStore.PendingRead>> batches = new LinkedHashMap<>();
         for (HideSeenStore.PendingRead row : UnsentReadLedger.owed(context, key, MAX_LEDGER_SEND)) {
             if (covered.contains(row.messageId)) continue;
+            if (onlyIds != null && !onlyIds.contains(row.messageId)) continue;
             boolean group = row.chat.endsWith("@g.us");
             if (group && row.participant == null) continue;
             batches.computeIfAbsent(row.chat + "\n" + (group ? row.participant : ""),
@@ -619,6 +666,35 @@ public class BlueOnReplyHook extends BaseFeature {
                     ? ReceiptJidPolicy.canonical((String) value) : null;
         } catch (Throwable ignored) {
             return null;
+        }
+    }
+
+    private static String extractOutgoingJobId(Object job) {
+        try {
+            Object value = XposedHelpers.getObjectField(job, "id");
+            return value instanceof String ? (String) value : null;
+        } catch (Throwable ignored) {
+            HookErrors.swallowed("BlueOnReplyHook", ignored);
+            return null;
+        }
+    }
+
+    /**
+     * A reply to a status marks that one status as seen. The status is the message the reply
+     * quotes, as recorded in WhatsApp's database, so swiping on to another status before the
+     * send job runs cannot release the wrong one. Never call on the main thread.
+     */
+    private void sendRepliedStatusReceipt(String sentId) {
+        if (sentId == null) return;
+        synchronized (PENDING_STATUS_RECEIPTS) {
+            if (PENDING_STATUS_RECEIPTS.isEmpty()) return;
+        }
+        SQLiteDatabase database = MessageStore.Companion.getInstance(context).getDatabase();
+        if (database == null || !database.isOpen()) return;
+        try (Cursor cursor = database.rawQuery(SQL_QUOTED_ID, new String[]{sentId})) {
+            if (cursor.moveToFirst()) sendStatusReceipt(cursor.getString(0));
+        } catch (Throwable error) {
+            HookErrors.swallowed("BlueOnReplyHook", error);
         }
     }
 

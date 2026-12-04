@@ -75,12 +75,23 @@ public final class DexSearchEngine {
         if (mBridge == null) {
             try {
                 loadLibrary(context);
-                String apkPath = context.getApplicationInfo().sourceDir;
-                mBridge = DexKitBridge.create(apkPath);
+                mBridge = createBridge(context);
             } catch (Throwable t) {
                 XposedBridge.log("[WAEX] Failed to initialize DexKitBridge: " + t.getMessage());
             }
         }
+    }
+
+    /**
+     * Opens the host APK for scanning. Updating the host while it is still running removes the
+     * APK this process was started from, so the dex files already loaded in memory are read instead.
+     */
+    @NonNull
+    private static DexKitBridge createBridge(@NonNull Context context) {
+        String apkPath = context.getApplicationInfo().sourceDir;
+        if (new File(apkPath).exists()) return DexKitBridge.create(apkPath);
+        XposedBridge.log("[WAEX] Host APK was replaced, scanning the loaded dex files instead");
+        return DexKitBridge.create(context.getClassLoader(), true);
     }
 
     /** Keeps the native bridge alive across one complete feature-resolution transaction. */

@@ -23,7 +23,8 @@
       "seentick",
       "hide_delivery_receipts",
       "hide_seen_receipts",
-      "hideonceseen"
+      "hideonceseen",
+      "seen_trace"
     ]
   },
   {

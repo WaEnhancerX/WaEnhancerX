@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -62,12 +64,13 @@ internal object RootProbe {
     internal fun processListCommand(): String {
         val names = (DeclaredWhatsAppTargets.packages() + MODULE_PACKAGE_NAME)
             .joinToString("|") { it.replace(".", "\\.") }
-        return "(ps -A -o PID,NAME 2>/dev/null || ps 2>/dev/null) | grep -E ' ($names)[[:space:]]*$'"
+        return "{ processes=\$(ps -A -o PID,NAME 2>/dev/null) || processes=\$(ps 2>/dev/null); }" +
+            " && printf '%s\\n' \"\$processes\" | grep -E '[[:space:]]($names)[[:space:]]*$'"
     }
 
     fun run(context: Context): RootProbeResult {
         val script = LsposedScopeReader.stageCommand(context) +
-            "\necho $PS_BEGIN\n${processListCommand()}\necho $PS_END"
+            "\necho $PS_BEGIN\nif ${processListCommand()}; then echo $PS_END; fi"
         val startedAt = SystemClock.elapsedRealtime()
         val output = try { AppRestartHelper.runRootCommand(script).orEmpty() }
             catch (_: RuntimeException) { "" } catch (_: LinkageError) { "" }
@@ -76,11 +79,19 @@ internal object RootProbe {
     }
 
     internal fun parseRuntime(output: String, observedAt: Long): XposedRuntimeSnapshot? {
-        val begin = output.indexOf(PS_BEGIN)
-        val end = output.indexOf(PS_END)
-        if (begin < 0 || end < begin) return null // truncated: an incomplete list must not mean "not running"
-        val snapshot = parseProcessList(output.substring(begin + PS_BEGIN.length, end), observedAt)
-        return snapshot.takeIf { it.runningPids.isNotEmpty() }
+        val lines = output.lineSequence().map { it.trim() }.toList()
+        if (observedAt < 0 || lines.count { it == PS_BEGIN } != 1 || lines.count { it == PS_END } != 1) return null
+        val begin = lines.indexOf(PS_BEGIN)
+        val end = lines.indexOf(PS_END)
+        if (end <= begin) return null
+        val snapshot = parseProcessList(lines.subList(begin + 1, end).joinToString("\n"), observedAt)
+        val allowed = DeclaredWhatsAppTargets.packages() + MODULE_PACKAGE_NAME
+        // A successful filtered list must include the manager process itself. Missing,
+        // malformed, or truncated evidence is unknown rather than a proof of absence.
+        return snapshot.takeIf {
+            it.complete && it.runningPids[MODULE_PACKAGE_NAME]?.isNotEmpty() == true &&
+                it.runningPids.keys.all(allowed::contains)
+        }?.copy(exhaustive = false, observedPackages = java.util.Collections.unmodifiableSet(allowed))
     }
 }
 
@@ -150,10 +161,10 @@ object TargetAppManager {
             // Do not depend on "hooked" evidence here: right after a cold start the cached list has no
             // process data yet, so nothing would be marked hooked and no request would ever go out.
             // A package that is not running simply does not answer and is reported as such.
-            val targets = (packages ?: _detectedApps.value.filter { it.isInstalled }.map { it.packageName })
-                .filter { it !in _hooksSyncing.value }
+            val requested = (packages ?: _detectedApps.value.filter { it.isInstalled }.map { it.packageName }).toSet()
+            // Claim targets atomically so concurrent syncs cannot send duplicate requests.
+            val targets = requested - _hooksSyncing.getAndUpdate { it + requested }
             if (targets.isEmpty()) { refresh(appContext); return@launch }
-            _hooksSyncing.value = _hooksSyncing.value + targets
             try {
                 val prefs = PreferenceStores.publicStore(appContext)
                 val before = targets.associateWith { prefs.getLong("injected_hooks_time_$it", 0L) }
@@ -168,10 +179,10 @@ object TargetAppManager {
                     delay(150)
                     pending = pending.filter { prefs.getLong("injected_hooks_time_$it", 0L) <= (before[it] ?: 0L) }.toSet()
                 }
-                _hooksUnresponsive.value = (_hooksUnresponsive.value - targets.toSet()) + pending
+                _hooksUnresponsive.update { (it - targets) + pending }
                 refresh(appContext)
             } finally {
-                _hooksSyncing.value = _hooksSyncing.value - targets.toSet()
+                _hooksSyncing.update { it - targets }
             }
         }
     }

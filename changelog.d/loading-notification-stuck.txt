@@ -1,0 +1,2 @@
+[Fixes]
+- The "Preparing features" notification no longer stays stuck.

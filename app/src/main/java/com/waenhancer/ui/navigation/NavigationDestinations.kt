@@ -20,6 +20,7 @@ sealed class Screen(val route: String) {
     object ReportedIssues : Screen("reported_issues")
     object ReportIssue : Screen("report_issue")
     object ModuleSettings : Screen("module_settings")
+    object TargetPrefsBackup : Screen("target_prefs_backup")
     object HookingModeHelp : Screen("hooking_mode_help")
     object UpdateSettings : Screen("update_settings")
     object SupportedVersions : Screen("supported_versions")

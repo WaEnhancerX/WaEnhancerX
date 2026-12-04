@@ -1,0 +1,6 @@
+[Added]
+- Seen Trace puts a small dot on each message you receive: green when your blue
+  tick was sent and red when it was held back, so you can tell at a glance which
+  read receipts actually went out.
+- Select one or more messages and tap "Send blue tick" to release the blue ticks
+  for any of them whose read receipt was still being held back.

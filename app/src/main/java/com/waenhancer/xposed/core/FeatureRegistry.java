@@ -29,14 +29,18 @@ import com.waenhancer.xposed.utils.ActivityTracker;
 import com.waenhancer.xposed.features.automation.PresenceToastsHook;
 import com.waenhancer.xposed.features.automation.TaskerIntegrationHook;
 import com.waenhancer.xposed.features.conversation.AntiEditMessagesHook;
+import com.waenhancer.xposed.features.conversation.BroadcastTagHook;
 import com.waenhancer.xposed.features.conversation.ChatBubbleColorsHook;
 import com.waenhancer.xposed.features.conversation.ChatLimitsBypassHook;
+import com.waenhancer.xposed.features.conversation.CopyStampRemovalHook;
 import com.waenhancer.xposed.features.conversation.CopyStatusTextHook;
 import com.waenhancer.xposed.features.conversation.DoubleTapReactionHook;
 import com.waenhancer.xposed.features.conversation.JumpFirstMessageHook;
 import com.waenhancer.xposed.features.conversation.MessageDeviceSourceHook;
+import com.waenhancer.xposed.features.conversation.SeenTraceHook;
 import com.waenhancer.xposed.features.conversation.MinorFixesHook;
 import com.waenhancer.xposed.features.conversation.PreserveDeleteForMeHook;
+import com.waenhancer.xposed.features.conversation.RemoveSeeMoreHook;
 import com.waenhancer.xposed.features.conversation.StickerConfirmHook;
 import com.waenhancer.xposed.features.conversation.StickerOutlineHook;
 import com.waenhancer.xposed.features.customization.ChannelRecommendationsFilterHook;
@@ -282,7 +286,7 @@ public final class FeatureRegistry {
         registerFeature(AntiRevokeHook.class, "Privacy",
                 () -> prefs.getBoolean("anti_revoke", false)
                         || prefs.getBoolean("preserve_own_revoke", false)
-                        || prefs.getBoolean("antirevokestatus", false),
+                        || privacy.flag("antirevokestatus"),
                 () -> new AntiRevokeHook(context, classLoader, prefs));
 
         registerFeature(HideForwardedTagHook.class, "Privacy",
@@ -332,6 +336,18 @@ public final class FeatureRegistry {
         registerFeature(StickerOutlineHook.class, "Conversation",
                 () -> prefs.getBoolean(StickerOutlineHook.PREF_KEY, false),
                 () -> new StickerOutlineHook(context, classLoader, prefs));
+
+        registerFeature(RemoveSeeMoreHook.class, "Conversation",
+                () -> prefs.getBoolean(RemoveSeeMoreHook.PREF_KEY, false),
+                () -> new RemoveSeeMoreHook(context, classLoader, prefs));
+
+        registerFeature(CopyStampRemovalHook.class, "Conversation",
+                () -> prefs.getBoolean(CopyStampRemovalHook.PREF_KEY, false),
+                () -> new CopyStampRemovalHook(context, classLoader, prefs));
+
+        registerFeature(BroadcastTagHook.class, "Conversation",
+                () -> prefs.getBoolean(BroadcastTagHook.PREF_KEY, false),
+                () -> new BroadcastTagHook(context, classLoader, prefs));
 
         registerFeature(JumpFirstMessageHook.class, "Conversation",
                 () -> prefs.getBoolean("jump_to_first_message", false),
@@ -392,6 +408,10 @@ public final class FeatureRegistry {
         registerFeature(MessageDeviceSourceHook.class, "Conversation",
                 () -> prefs.getBoolean("message_device_source", false),
                 () -> new MessageDeviceSourceHook(context, classLoader, prefs));
+
+        registerFeature(SeenTraceHook.class, "Conversation",
+                () -> prefs.getBoolean("seen_trace", false),
+                () -> new SeenTraceHook(context, classLoader, prefs));
 
         registerFeature(MinorFixesHook.class, "Conversation",
                 () -> new MinorFixesHook(context, classLoader, prefs));
@@ -659,7 +679,7 @@ public final class FeatureRegistry {
                 }
             }
         } finally {
-            if (showProgress) FeatureLoadingNotifier.finish(reportingContext);
+            FeatureLoadingNotifier.finish(reportingContext);
         }
         // DexKit's native index is only required while a feature is resolving its targets.
         // Lazy features reopen it on their first matching screen and close it again afterwards.
@@ -684,6 +704,11 @@ public final class FeatureRegistry {
         if (current != null) lazyHooks.onActivityResumed(current);
     }
 
+    /** Further Meta AI surfaces: search, voice, image generation and their entry points. */
+    private static final int[] META_AI_SURFACE_GATES = {
+            7413, 10034, 11827, 12048, 12595, 12597, 13054, 14210, 16358, 17382
+    };
+
     private void applyUiPreHooks() {
         // This prop bridge must run before the deferred NewSettingsStyleHook installs.
         boolean newSettingsEnabled = prefs.getBoolean("novaconfig", false);
@@ -699,6 +724,9 @@ public final class FeatureRegistry {
         PropsOverrideHook.setBooleanOverride(6251, metaAiFullyDisabled, false);
         PropsOverrideHook.setBooleanOverride(8026, metaAiFullyDisabled, false);
         PropsOverrideHook.setBooleanOverride(14886, metaAiFullyDisabled, false);
+        for (int gate : META_AI_SURFACE_GATES) {
+            PropsOverrideHook.setBooleanOverride(gate, metaAiFullyDisabled, false);
+        }
         MediaQualityBypassHook.configurePropertyOverrides(
                 prefs.getBoolean("imagequality", false));
         for (FeatureEntry entry : features) {

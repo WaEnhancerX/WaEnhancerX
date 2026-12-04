@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Синий при ответе"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Синий при ответе"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Синие галочки отправлено"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Подделка загрузчика и целостность"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox и целостность"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Оба (экран информации и меню с тремя точками)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Нижний отступ"</string>
     <string name="waex_ui_brightness" formatted="false">"Яркость"</string>
@@ -272,7 +272,7 @@
     <string name="waex_ui_edit_filter" formatted="false">"Редактировать фильтр"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"История отредактированных сообщений"</string>
     <string name="waex_ui_enable" formatted="false">"Включить"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Включить подделку загрузчика"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Включить Keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Включить пользовательские версии"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Включить плавающую нижнюю панель"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Включить конфиденциальность для каждого контакта"</string>
@@ -690,7 +690,7 @@
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Симулирует мгновенный сигнал занятости линии"</string>
     <string name="waex_ui_slide_down" formatted="false">"Скользить вниз"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Плавающая таблетка с однотонной темой и элегантным контуром"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Подделывание состояния заблокированной и проверенной загрузки, используемого проверками целостности WhatsApp"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Примените Keybox, чтобы проверки целостности WhatsApp видели проверенное устройство"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Время выполнения спуфера"</string>
     <string name="waex_ui_stable" formatted="false">"Стабильно"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Стандартный микрофон"</string>

@@ -53,6 +53,32 @@ import com.waenhancer.utils.UiText
 
 typealias SearchablePreference = FeatureItem
 
+/**
+ * A standalone manager screen that Search can jump to directly. The preference catalog only knows
+ * keys rendered inside a settings tab, so screens like "Backup app settings" are listed here instead
+ * and navigated to with [navigateTo] rather than [navigateToPreference].
+ */
+private data class SearchableDestination(
+    val title: String,
+    val description: String,
+    val tabLabel: String,
+    val keywords: String,
+    val screen: Screen
+)
+
+private val screenDestinations = listOf(
+    SearchableDestination(
+        title = "Backup app settings",
+        description = "Export one WhatsApp's settings and restore them into another clone or reinstall",
+        tabLabel = "Module",
+        keywords = "backup restore export import settings preferences shared prefs migrate transfer " +
+            "clone reinstall appearance data usage auto download move copy savefile waexprefs",
+        screen = Screen.TargetPrefsBackup
+    )
+)
+
+private const val DESTINATIONS_SECTION = "Module settings"
+
 private val preferenceSearchAliases = mapOf(
     "chat_filters" to "chat search display search bar search icon hide search no search chatfilter",
     "custom_theme" to "theme themes library import theme zip package css style stylesheet custom theme wallpaper colors appearance",
@@ -97,6 +123,19 @@ fun SearchScreen() {
     val groupedPreferences = remember(filteredPreferences, context) {
         filteredPreferences.groupBy { LocalizationHelper.getSection(context, it) }
     }
+    val filteredDestinations = remember(query) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            screenDestinations
+        } else {
+            val terms = trimmed.lowercase().split("\\s+".toRegex()).filter { it.isNotEmpty() }
+            screenDestinations.filter { destination ->
+                val haystack = "${destination.title} ${destination.description} ${destination.keywords}".lowercase()
+                terms.all(haystack::contains)
+            }
+        }
+    }
+    val hasResults = filteredPreferences.isNotEmpty() || filteredDestinations.isNotEmpty()
 
     Scaffold(
         topBar = {
@@ -141,7 +180,7 @@ fun SearchScreen() {
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
-            if (filteredPreferences.isEmpty()) {
+            if (!hasResults) {
                 WaexEmptyState(
                     title = stringResource(R.string.no_results_found),
                     description = stringResource(R.string.no_results_description),
@@ -153,6 +192,17 @@ fun SearchScreen() {
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
+                    if (filteredDestinations.isNotEmpty()) {
+                        stickyHeader(key = "section_destinations") {
+                            SearchSectionHeader(DESTINATIONS_SECTION)
+                        }
+                        items(filteredDestinations, key = { "dest_${it.screen.route}" }) { destination ->
+                            SearchDestinationRow(
+                                destination = destination,
+                                onClick = { navController.navigateTo(destination.screen) }
+                            )
+                        }
+                    }
                     groupedPreferences.forEach { (section, preferences) ->
                         stickyHeader(key = "section_$section") {
                             SearchSectionHeader(section)
@@ -211,6 +261,74 @@ private fun SearchSectionHeader(section: String) {
             thickness = 1.dp,
             modifier = Modifier.padding(horizontal = spacing.pageMargin)
         )
+    }
+}
+
+@Composable
+private fun SearchDestinationRow(
+    destination: SearchableDestination,
+    onClick: () -> Unit
+) {
+    val colors = WaexTheme.colors
+    val spacing = WaexTheme.spacing
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = spacing.pageMargin)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 15.dp, end = spacing.pageMargin, bottom = 15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = destination.title,
+                    style = typography.titleMd,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = destination.description,
+                    style = typography.bodyMd,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Surface(
+                color = colors.primaryContainer,
+                contentColor = colors.primary,
+                shape = radius.fullShape,
+                modifier = Modifier.widthIn(max = 96.dp)
+            ) {
+                Text(
+                    text = destination.tabLabel,
+                    style = typography.labelSm,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = WaexIcons.ChevronRight,
+                contentDescription = null,
+                tint = colors.outline,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
     }
 }
 

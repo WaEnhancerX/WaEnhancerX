@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Guide d\'intégration de Tasker</string>
     <string name="title_tasker_history">Historique d\'exécution des tâches</string>
     <string name="title_audio_ai_summary">Résumé audio et IA</string>
-    <string name="title_bootloader_spoofer">Spoofer du chargeur de démarrage</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Santé du système</string>
     <string name="title_changelog">Journal des modifications</string>
     <string name="title_per_contact_privacy">Confidentialité par contact</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">Gérer les versions et les caractères génériques vérifiés de WhatsApp et WA Business</string>
     <string name="feat_bypass_version_check_title">Désactiver la vérification de version</string>
     <string name="feat_bypass_version_check_desc">Désactive la vérification de la version prise en charge de WhatsApp</string>
-    <string name="feat_bootloader_spoofer_title">Spoofer du chargeur de démarrage</string>
-    <string name="feat_bootloader_spoofer_desc">Fausse attestation de démarrage vérifiée pour les contrôles d\'intégrité WhatsApp</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">Utilisez une keybox gérée ou personnalisée pour passer les contrôles d\'intégrité de WhatsApp</string>
     <string name="feat_license_verification_title">Vérification et activation de la licence</string>
     <string name="feat_license_verification_desc">Gère la saisie et la validation de la clé de licence</string>
     <string name="feat_pro_features_unlock_title">Gestion des fonctionnalités Pro</string>

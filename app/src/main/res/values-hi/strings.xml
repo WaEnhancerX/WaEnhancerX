@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">टास्कर इंटीग्रेशन गाइड</string>
     <string name="title_tasker_history">तस्कर निष्पादन इतिहास</string>
     <string name="title_audio_ai_summary">ऑडियो और एआई सारांश</string>
-    <string name="title_bootloader_spoofer">बूटलोडर स्पूफर</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">सिस्टम स्वास्थ्य</string>
     <string name="title_changelog">चेंजलॉग</string>
     <string name="title_per_contact_privacy">प्रति संपर्क गोपनीयता</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">सत्यापित व्हाट्सएप और डब्ल्यूए बिजनेस संस्करण और वाइल्डकार्ड प्रबंधित करें</string>
     <string name="feat_bypass_version_check_title">संस्करण जांच अक्षम करें</string>
     <string name="feat_bypass_version_check_desc">व्हाट्सएप के समर्थित संस्करण की जांच को अक्षम करता है</string>
-    <string name="feat_bootloader_spoofer_title">बूटलोडर स्पूफ़र</string>
-    <string name="feat_bootloader_spoofer_desc">व्हाट्सएप अखंडता जांच के लिए स्पूफ सत्यापित बूट सत्यापन</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">WhatsApp की अखंडता जाँच पास करने के लिए प्रबंधित या कस्टम Keybox का उपयोग करें</string>
     <string name="feat_license_verification_title">लाइसेंस सत्यापन और सक्रियण</string>
     <string name="feat_license_verification_desc">लाइसेंस कुंजी प्रविष्टि और सत्यापन का प्रबंधन करता है</string>
     <string name="feat_pro_features_unlock_title">प्रो फ़ीचर प्रबंधन</string>

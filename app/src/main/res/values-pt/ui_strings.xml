@@ -122,7 +122,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Azul na resposta"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Azul na resposta"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Carrapatos azuis enviados"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Falsificação e integridade do bootloader"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox e integridade"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Ambos (tela de informações e menu de 3 pontos)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Margem inferior"</string>
     <string name="waex_ui_brightness" formatted="false">"Brilho"</string>
@@ -272,7 +272,7 @@ Reiniciar WhatsApp para aplicar as alterações?"</string>
     <string name="waex_ui_edit_filter" formatted="false">"Editar filtro"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"Histórico de mensagens editadas"</string>
     <string name="waex_ui_enable" formatted="false">"Habilitar"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Habilitar Spoofer do Bootloader"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Ativar keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Habilitar versões personalizadas"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Ativar barra inferior flutuante"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Ativar privacidade por contato"</string>
@@ -690,7 +690,7 @@ Toque em “Adicionar regra” para selecionar um aplicativo não compatível e 
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Simula tom de linha ocupada imediato"</string>
     <string name="waex_ui_slide_down" formatted="false">"Deslize para baixo"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Pílula flutuante com tema sólido e contorno elegante"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Falsificar o estado de inicialização bloqueado e verificado usado pelas verificações de integridade WhatsApp"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Aplique uma keybox para que as verificações de integridade do WhatsApp vejam um dispositivo verificado"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Tempo de execução do Spoofer"</string>
     <string name="waex_ui_stable" formatted="false">"Estável"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Microfone padrão"</string>

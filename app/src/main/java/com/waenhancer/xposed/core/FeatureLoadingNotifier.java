@@ -26,6 +26,7 @@ public final class FeatureLoadingNotifier {
     private static final String CHANNEL_ID = "waex_feature_loading";
     private static final int NOTIFICATION_ID = 0x57414558;
     private static final long MIN_UPDATE_INTERVAL_MS = 250L;
+    private static final long TIMEOUT_MS = 3 * 60 * 1000L;
 
     private static final Object LOCK = new Object();
     private static Context context;
@@ -33,6 +34,7 @@ public final class FeatureLoadingNotifier {
     private static int total;
     private static int loaded;
     private static long lastUpdateAt;
+    private static boolean leftoverDismissed;
 
     private FeatureLoadingNotifier() {}
 
@@ -76,16 +78,32 @@ public final class FeatureLoadingNotifier {
         }
     }
 
+    /** Removes the notification at the end of a start, whether or not this start posted it. */
     public static void finish(@NonNull Context appContext) {
         synchronized (LOCK) {
-            if (!active) return;
             active = false;
             context = null;
-            try {
-                NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID);
-            } catch (Throwable error) {
-                HookErrors.swallowed("FeatureLoadingNotifier.finish", error);
-            }
+            cancel(appContext);
+        }
+    }
+
+    /**
+     * Removes a notification left behind by a process that was killed while loading. Only the
+     * first resumed screen needs to look, and never while this process is still loading.
+     */
+    public static void dismissLeftover(@NonNull Context appContext) {
+        synchronized (LOCK) {
+            if (active || leftoverDismissed) return;
+            leftoverDismissed = true;
+            cancel(appContext);
+        }
+    }
+
+    private static void cancel(Context appContext) {
+        try {
+            NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID);
+        } catch (Throwable error) {
+            HookErrors.swallowed("FeatureLoadingNotifier.cancel", error);
         }
     }
 
@@ -103,6 +121,7 @@ public final class FeatureLoadingNotifier {
                     .setContentText(text)
                     .setProgress(total, loaded, false)
                     .setOngoing(true)
+                    .setTimeoutAfter(TIMEOUT_MS)
                     .setOnlyAlertOnce(true)
                     .setSilent(true)
                     .setPriority(NotificationCompat.PRIORITY_LOW)

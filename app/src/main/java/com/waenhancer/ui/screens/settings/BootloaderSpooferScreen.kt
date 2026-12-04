@@ -19,7 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +67,10 @@ fun BootloaderSpooferScreen() {
     var reportSource by remember { mutableStateOf("") }
     var reportCachedAt by remember { mutableStateOf(0L) }
     val cacheValidMs = 60 * 60 * 1_000L // 1 hour
+    var bootProbe by remember { mutableStateOf<BootloaderSpooferFeature.BootProbe?>(null) }
+    var showBoot by remember { mutableStateOf(false) }
+    var showModules by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     fun isReportCacheValid(forCustom: Boolean): Boolean {
         val expectedSource = if (forCustom) "custom" else "managed"
@@ -146,6 +152,10 @@ fun BootloaderSpooferScreen() {
         }
     }
 
+    LaunchedEffect(Unit) {
+        bootProbe = withContext(Dispatchers.IO) { BootloaderSpooferFeature.readDeviceBootState(context) }
+    }
+
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -171,8 +181,28 @@ fun BootloaderSpooferScreen() {
     Scaffold(
         topBar = {
             WaexTopBar(
-                UiText.get(R.string.feat_bootloader_spoofer_title, "Bootloader Spoofer"),
-                onBackClick = { nav.popBack() }
+                UiText.get(R.string.feat_bootloader_spoofer_title, "Keybox & Bootloader"),
+                onBackClick = { nav.popBack() },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(
+                                imageVector = WaexIcons.MoreVert,
+                                contentDescription = UiText.get(R.string.waex_ui_module_combinations, "Module combinations")
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(UiText.get(R.string.waex_ui_module_combos_entry, "Recommended module combinations")) },
+                                leadingIcon = { Icon(WaexIcons.Extension, contentDescription = null) },
+                                onClick = { menuOpen = false; showModules = true }
+                            )
+                        }
+                    }
+                }
             )
         },
         containerColor = colors.background
@@ -253,6 +283,8 @@ fun BootloaderSpooferScreen() {
                 }
             }
 
+            BootloaderStatusCard(probe = bootProbe, onClick = { showBoot = true })
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     sentenceCase(UiText.get(R.string.waex_ui_device_attestation, "Device attestation")),
@@ -265,8 +297,8 @@ fun BootloaderSpooferScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SettingRow(
-                        UiText.get(R.string.waex_ui_enable_bootloader_spoofer, "Enable Bootloader Spoofer"),
-                        UiText.get(R.string.waex_ui_spoof_the_locked_and_verified_boot_sta, "Spoof the locked and verified boot state used by WhatsApp integrity checks"),
+                        UiText.get(R.string.waex_ui_enable_bootloader_spoofer, "Enable keybox"),
+                        UiText.get(R.string.waex_ui_spoof_the_locked_and_verified_boot_sta, "Apply a keybox so WhatsApp integrity checks see a verified device"),
                         enabled,
                         modifier = Modifier.padding(14.dp)
                     ) {
@@ -386,6 +418,549 @@ fun BootloaderSpooferScreen() {
         isLoading = verifying,
         onDismiss = { showReport = false; if (!verifying) report = null }
     )
+    if (showBoot) BootloaderSheet(
+        probe = bootProbe,
+        onDismiss = { showBoot = false }
+    )
+    if (showModules) ModuleCombinationsSheet(
+        onDismiss = { showModules = false }
+    )
+}
+
+@Composable
+private fun BootloaderStatusCard(
+    probe: BootloaderSpooferFeature.BootProbe?,
+    onClick: () -> Unit
+) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val clean = probe?.isClean == true
+    val known = probe != null && (probe.deviceLocked != null || probe.verifiedBootState != null)
+    val accent = when {
+        probe == null -> colors.onSurfaceVariant
+        clean -> colors.success
+        known -> colors.warning
+        else -> colors.onSurfaceVariant
+    }
+    val statusText = when {
+        probe == null -> "…"
+        clean -> UiText.get(R.string.waex_ui_boot_locked_verified, "Locked & verified")
+        known -> UiText.get(R.string.waex_ui_boot_unlocked, "Unlocked / not verified")
+        else -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+    }
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (probe != null && known && !clean) WaexIcons.Warning else WaexIcons.Security,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_bootloader_status, "Bootloader status"),
+                    style = typography.titleMd,
+                    color = colors.onSurface
+                )
+                Text(statusText, style = typography.bodyMd, color = accent)
+            }
+            Icon(
+                imageVector = WaexIcons.ChevronRight,
+                contentDescription = UiText.get(R.string.waex_ui_tap_for_attestation_report, "Tap for the full attestation report"),
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BootloaderSheet(
+    probe: BootloaderSpooferFeature.BootProbe?,
+    onDismiss: () -> Unit
+) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val clean = probe?.isClean == true
+    val known = probe != null && (probe.deviceLocked != null || probe.verifiedBootState != null)
+    val accent = when {
+        probe == null -> colors.onSurfaceVariant
+        clean -> colors.success
+        known -> colors.warning
+        else -> colors.onSurfaceVariant
+    }
+
+    WaexModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = WaexSheetHorizontalMargin)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_bootloader_and_attestation, "Bootloader & attestation"),
+                    style = typography.headlineMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceDim)
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = WaexIcons.Clear,
+                        contentDescription = UiText.get(R.string.waex_ui_close, "Close"),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            val verdict = when {
+                probe == null -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+                clean -> UiText.get(R.string.waex_ui_boot_locked_verified, "Locked & verified")
+                known -> UiText.get(R.string.waex_ui_boot_unlocked, "Unlocked / not verified")
+                else -> UiText.get(R.string.waex_ui_boot_status_unknown, "Status unknown")
+            }
+            Surface(
+                shape = radius.cardShape,
+                color = accent.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = if (clean) WaexIcons.Success else WaexIcons.Security,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Text(
+                        verdict,
+                        style = typography.titleMd,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                }
+            }
+
+            if (probe == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    WaexCircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp, color = colors.primary)
+                }
+            } else {
+                Text(
+                    UiText.get(R.string.waex_ui_boot_state, "BOOT STATE"),
+                    style = typography.labelLg,
+                    color = colors.primary
+                )
+                Surface(
+                    shape = radius.cardShape,
+                    color = colors.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_device_locked, "Device locked"),
+                            when (probe.deviceLocked) {
+                                true -> UiText.get(R.string.waex_ui_yes, "Yes")
+                                false -> UiText.get(R.string.waex_ui_no, "No")
+                                else -> "—"
+                            },
+                            valueColor = when (probe.deviceLocked) {
+                                true -> colors.success
+                                false -> colors.warning
+                                else -> colors.onSurfaceVariant
+                            }
+                        )
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_verified_boot, "Verified boot"),
+                            verifiedBootLabel(probe.verifiedBootState),
+                            valueColor = when (probe.verifiedBootState) {
+                                0 -> colors.success
+                                1 -> colors.warning
+                                2, 3 -> colors.error
+                                else -> colors.onSurfaceVariant
+                            }
+                        )
+                        if (probe.attested) {
+                            InfoRow(
+                                UiText.get(R.string.waex_ui_security_level, "Security level"),
+                                securityLevelLabel(probe.securityLevel)
+                            )
+                            probe.attestationVersion?.let {
+                                InfoRow(UiText.get(R.string.waex_ui_attestation_version, "Attestation version"), it.toString())
+                            }
+                        }
+                        InfoRow(
+                            UiText.get(R.string.waex_ui_read_via, "Read via"),
+                            if (probe.attested) UiText.get(R.string.waex_ui_source_hardware, "Hardware key attestation")
+                            else UiText.get(R.string.waex_ui_source_properties, "System properties")
+                        )
+                        if (probe.verifiedBootHash.isNotBlank()) {
+                            InfoRow(
+                                UiText.get(R.string.waex_ui_verified_boot_hash, "Verified boot hash"),
+                                probe.verifiedBootHash,
+                                mono = true
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    UiText.get(R.string.waex_ui_certificate_chain, "CERTIFICATE CHAIN"),
+                    style = typography.labelLg,
+                    color = colors.primary
+                )
+                if (probe.chain.isEmpty()) {
+                    Text(
+                        UiText.get(R.string.waex_ui_no_attestation_chain, "This device did not return a hardware attestation chain. The status above was read from system properties."),
+                        style = typography.bodyMd,
+                        color = colors.onSurfaceVariant
+                    )
+                } else {
+                    probe.chain.forEachIndexed { index, cert ->
+                        CertCard(cert, index, probe.chain.size)
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = radius.fullShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text(UiText.get(R.string.waex_ui_done, "Done"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModuleCombinationsSheet(onDismiss: () -> Unit) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    val recommended = listOf(
+        Triple(
+            UiText.get(R.string.waex_ui_combo_magisk_device, "Magisk — Device integrity"),
+            listOf("Magisk", "Zygisk", "Play Integrity Fix"),
+            UiText.get(R.string.waex_ui_benefit_basic_device, "Basic + Device integrity")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_magisk_strong, "Magisk — Strong integrity"),
+            listOf("Magisk", "Zygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_ksu_strong, "KernelSU — Strong integrity"),
+            listOf("KernelSU", "Zygisk Next / ReZygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        ),
+        Triple(
+            UiText.get(R.string.waex_ui_combo_apatch_strong, "APatch — Strong integrity"),
+            listOf("APatch", "Zygisk Next / ReZygisk", "Play Integrity Fix", "Tricky Store"),
+            UiText.get(R.string.waex_ui_benefit_strong, "Basic + Device + Strong integrity (hardware attestation)")
+        )
+    )
+
+    val avoid = listOf(
+        UiText.get(R.string.waex_ui_avoid_pif_usnf, "Play Integrity Fix + Universal SafetyNet Fix — they hook the same paths and clash. USNF is obsolete; use Play Integrity Fix alone."),
+        UiText.get(R.string.waex_ui_avoid_two_zygisk, "Magisk Zygisk + Zygisk Next together — two Zygisk implementations conflict. Enable only one."),
+        UiText.get(R.string.waex_ui_avoid_two_root, "Two root providers (e.g. Magisk + KernelSU) — unsupported and causes bootloops."),
+        UiText.get(R.string.waex_ui_avoid_bad_keybox, "Tricky Store with an invalid or revoked keybox — Strong integrity fails. Use a valid keybox or leave it off."),
+        UiText.get(R.string.waex_ui_avoid_multi_fingerprint, "More than one fingerprint spoofer — fingerprints collide and Device integrity fails.")
+    )
+
+    WaexModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = WaexSheetHorizontalMargin)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    UiText.get(R.string.waex_ui_module_combinations, "Module combinations"),
+                    style = typography.headlineMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceDim)
+                        .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = WaexIcons.Clear,
+                        contentDescription = UiText.get(R.string.waex_ui_close, "Close"),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_module_combos_intro, "Pick one root provider and one Zygisk provider, then add the integrity tools. These are the known-good setups — mixing anything outside them breaks integrity."),
+                style = typography.bodyMd,
+                color = colors.onSurfaceVariant
+            )
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_recommended, "RECOMMENDED SETUPS"),
+                style = typography.labelLg,
+                color = colors.success
+            )
+            recommended.forEach { (title, modules, benefit) ->
+                ComboCard(title, modules, benefit)
+            }
+
+            Surface(
+                shape = radius.cardShape,
+                color = colors.primaryContainer,
+                contentColor = colors.primary,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(WaexIcons.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(
+                        UiText.get(R.string.waex_ui_combo_whatsapp_note, "WAEX's own keybox already covers WhatsApp in its own process. Tricky Store is only needed if you also want system-wide hardware attestation for other apps."),
+                        style = typography.bodyMd,
+                        color = colors.onSurface
+                    )
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_avoid, "DO NOT COMBINE"),
+                style = typography.labelLg,
+                color = colors.error
+            )
+            Surface(
+                shape = radius.cardShape,
+                color = colors.surfaceContainerLow,
+                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    avoid.forEach { reason ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = WaexIcons.Clear,
+                                contentDescription = null,
+                                tint = colors.error,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .padding(top = 1.dp)
+                            )
+                            Text(reason, style = typography.bodyMd, color = colors.onSurface, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Text(
+                UiText.get(R.string.waex_ui_combo_disclaimer, "These are third-party Magisk / KernelSU / APatch modules. Install them at your own discretion."),
+                style = typography.labelSm,
+                color = colors.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = radius.fullShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary
+                )
+            ) {
+                Text(UiText.get(R.string.waex_ui_done, "Done"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComboCard(title: String, modules: List<String>, benefit: String) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.success.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = typography.titleMd, fontWeight = FontWeight.Bold, color = colors.onSurface)
+            Text(
+                modules.joinToString("   +   "),
+                style = typography.bodyMd,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.primary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "${UiText.get(R.string.waex_ui_combo_gives, "Gives")}:",
+                    style = typography.labelSm,
+                    color = colors.onSurfaceVariant
+                )
+                Text(benefit, style = typography.labelSm, color = colors.success, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, valueColor: Color? = null, mono: Boolean = false) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            style = typography.bodyMd,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            value,
+            style = if (mono) typography.labelSm else typography.bodyMd,
+            fontFamily = if (mono) FontFamily.Monospace else null,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor ?: colors.onSurface,
+            modifier = Modifier.weight(1.4f)
+        )
+    }
+}
+
+@Composable
+private fun CertCard(cert: BootloaderSpooferFeature.CertInfo, index: Int, total: Int) {
+    val colors = WaexTheme.colors
+    val typography = WaexTheme.typography
+    val radius = WaexTheme.radius
+    val role = when {
+        index == 0 -> UiText.get(R.string.waex_ui_cert_leaf, "Leaf (your device key)")
+        index == total - 1 -> UiText.get(R.string.waex_ui_cert_root, "Root")
+        else -> UiText.get(R.string.waex_ui_cert_intermediate, "Intermediate")
+    }
+
+    Surface(
+        shape = radius.cardShape,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "#${index + 1}  $role",
+                    style = typography.bodyMd,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(cert.keyAlgorithm, style = typography.labelSm, fontWeight = FontWeight.Bold, color = colors.primary)
+            }
+            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f), thickness = 0.5.dp)
+            InfoRow(UiText.get(R.string.waex_ui_cert_subject, "Subject"), cert.subject, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_issuer, "Issuer"), cert.issuer, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_serial, "Serial"), cert.serial, mono = true)
+            InfoRow(UiText.get(R.string.waex_ui_cert_valid, "Valid"), "${cert.notBefore} → ${cert.notAfter}")
+            InfoRow("SHA-256", cert.sha256, mono = true)
+        }
+    }
+}
+
+@Composable
+private fun verifiedBootLabel(state: Int?): String = when (state) {
+    0 -> UiText.get(R.string.waex_ui_vb_verified, "Verified")
+    1 -> UiText.get(R.string.waex_ui_vb_self_signed, "Self-signed")
+    2 -> UiText.get(R.string.waex_ui_vb_unverified, "Unverified")
+    3 -> UiText.get(R.string.waex_ui_vb_failed, "Failed")
+    else -> "—"
+}
+
+@Composable
+private fun securityLevelLabel(level: Int?): String = when (level) {
+    0 -> UiText.get(R.string.waex_ui_sec_software, "Software")
+    1 -> UiText.get(R.string.waex_ui_sec_tee, "Trusted environment (TEE)")
+    2 -> UiText.get(R.string.waex_ui_sec_strongbox, "StrongBox")
+    else -> "—"
 }
 
 private fun sentenceCase(value: String): String {

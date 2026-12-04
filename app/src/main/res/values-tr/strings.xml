@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">Tasker Entegrasyon Kılavuzu</string>
     <string name="title_tasker_history">Tasker Yürütme Geçmişi</string>
     <string name="title_audio_ai_summary">Ses ve Yapay Zeka Özeti</string>
-    <string name="title_bootloader_spoofer">Önyükleyici Sahtekarlığı</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">Sistem Sağlığı</string>
     <string name="title_changelog">Değişiklik Günlüğü</string>
     <string name="title_per_contact_privacy">Kişi Başına Gizlilik</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">Doğrulanmış WhatsApp ve WA Business sürümlerini ve joker karakterlerini yönetin</string>
     <string name="feat_bypass_version_check_title">Sürüm Kontrolünü Devre Dışı Bırak</string>
     <string name="feat_bypass_version_check_desc">WhatsApp\'ın desteklenen sürüm kontrolünü devre dışı bırakır</string>
-    <string name="feat_bootloader_spoofer_title">Önyükleyici Sahtekarlığı</string>
-    <string name="feat_bootloader_spoofer_desc">WhatsApp bütünlük kontrolleri için sahte doğrulamalı önyükleme onayı</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">WhatsApp bütünlük kontrollerini geçmek için yönetilen veya özel bir Keybox kullanın</string>
     <string name="feat_license_verification_title">Lisans Doğrulama ve Etkinleştirme</string>
     <string name="feat_license_verification_desc">Lisans anahtarı girişini ve doğrulamayı yönetir</string>
     <string name="feat_pro_features_unlock_title">Profesyonel Özellik Yönetimi</string>

@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -214,6 +215,15 @@ fun ModuleSettingsScreen() {
                         subtitle = stringResource(R.string.update_settings_desc),
                         showDivider = true,
                         onClick = { navController.navigateTo(Screen.UpdateSettings) }
+                    )
+
+                    SettingsRowItem(
+                        icon = Icons.Rounded.SettingsBackupRestore,
+                        iconTint = colors.onSurfaceVariant,
+                        title = "Backup app settings",
+                        subtitle = "Export one WhatsApp's settings and restore them into another",
+                        showDivider = true,
+                        onClick = { navController.navigateTo(Screen.TargetPrefsBackup) }
                     )
 
                     SettingsRowItem(

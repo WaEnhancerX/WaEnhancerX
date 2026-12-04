@@ -121,7 +121,7 @@
     <string name="waex_ui_blue_on_reply_title" formatted="false">"Blue On Reply"</string>
     <string name="waex_ui_blue_on_reply_label" formatted="false">"Blue on Reply"</string>
     <string name="waex_ui_blue_tick_sent" formatted="false">"Blue ticks sent"</string>
-    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Bootloader Spoofing &amp; Integrity"</string>
+    <string name="waex_ui_bootloader_spoofing_integrity" formatted="false">"Keybox &amp; Integrity"</string>
     <string name="waex_ui_both_info_screen_3_dot_menu" formatted="false">"Both (Info Screen &amp; 3-Dot Menu)"</string>
     <string name="waex_ui_bottom_margin" formatted="false">"Bottom Margin"</string>
     <string name="waex_ui_brightness" formatted="false">"Brightness"</string>
@@ -269,7 +269,7 @@
     <string name="waex_ui_edit_filter" formatted="false">"Edit Filter"</string>
     <string name="waex_ui_edited_message_history" formatted="false">"Edited Message History"</string>
     <string name="waex_ui_enable" formatted="false">"Enable"</string>
-    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Enable Bootloader Spoofer"</string>
+    <string name="waex_ui_enable_bootloader_spoofer" formatted="false">"Enable keybox"</string>
     <string name="waex_ui_enable_custom_versions" formatted="false">"Enable Custom Versions"</string>
     <string name="waex_ui_enable_floating_bottom_bar" formatted="false">"Enable Floating Bottom Bar"</string>
     <string name="waex_ui_enable_per_contact_privacy" formatted="false">"Enable Per-Contact Privacy"</string>
@@ -681,7 +681,7 @@
     <string name="waex_ui_simulates_immediate_line_busy_tone" formatted="false">"Simulates immediate line busy tone"</string>
     <string name="waex_ui_slide_down" formatted="false">"Slide Down"</string>
     <string name="waex_ui_solid_themed_floating_pill_with_sleek" formatted="false">"Solid themed floating pill with sleek outline"</string>
-    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Spoof the locked and verified boot state used by WhatsApp integrity checks"</string>
+    <string name="waex_ui_spoof_the_locked_and_verified_boot_sta" formatted="false">"Apply a keybox so WhatsApp integrity checks see a verified device"</string>
     <string name="waex_ui_spoofer_runtime" formatted="false">"Spoofer Runtime"</string>
     <string name="waex_ui_stable" formatted="false">"Stable"</string>
     <string name="waex_ui_standard_mic" formatted="false">"Standard Mic"</string>
@@ -922,6 +922,7 @@
     <string name="waex_ui_show_as_deleted" formatted="false">"Show as Deleted Message"</string>
     <string name="waex_ui_show_as_deleted_desc" formatted="false">"Display deleted messages using WhatsApp\'s native deleted message layout"</string>
     <string name="waex_ui_message_device_source" formatted="false">"Message Device Source"</string>
+    <string name="waex_ui_seen_trace" formatted="false">"Seen Trace"</string>
     <string name="waex_ui_minor_fixes" formatted="false">"Minor Fixes"</string>
     <string name="waex_ui_preserve_delete_for_me" formatted="false">"Preserve Delete For Me"</string>
     <string name="waex_ui_copy_status_text" formatted="false">"Copy Status Text"</string>
@@ -1229,4 +1230,55 @@
     <string name="waex_ui_bubble_preview_incoming" formatted="false">"Hey! Did you try the new colors?"</string>
     <string name="waex_ui_bubble_preview_outgoing" formatted="false">"Yes, looks great 😄"</string>
     <string name="waex_ui_customize_bubble_colors" formatted="false">"Customize Bubble Colors"</string>
+    <string name="waex_ui_bootloader_status" formatted="false">"Bootloader status"</string>
+    <string name="waex_ui_boot_locked_verified" formatted="false">"Locked &amp; verified"</string>
+    <string name="waex_ui_boot_unlocked" formatted="false">"Unlocked / not verified"</string>
+    <string name="waex_ui_boot_status_unknown" formatted="false">"Status unknown"</string>
+    <string name="waex_ui_tap_for_attestation_report" formatted="false">"Tap for the full attestation report"</string>
+    <string name="waex_ui_bootloader_and_attestation" formatted="false">"Bootloader &amp; attestation"</string>
+    <string name="waex_ui_boot_state" formatted="false">"BOOT STATE"</string>
+    <string name="waex_ui_device_locked" formatted="false">"Device locked"</string>
+    <string name="waex_ui_verified_boot" formatted="false">"Verified boot"</string>
+    <string name="waex_ui_security_level" formatted="false">"Security level"</string>
+    <string name="waex_ui_attestation_version" formatted="false">"Attestation version"</string>
+    <string name="waex_ui_read_via" formatted="false">"Read via"</string>
+    <string name="waex_ui_source_hardware" formatted="false">"Hardware key attestation"</string>
+    <string name="waex_ui_source_properties" formatted="false">"System properties"</string>
+    <string name="waex_ui_verified_boot_hash" formatted="false">"Verified boot hash"</string>
+    <string name="waex_ui_certificate_chain" formatted="false">"CERTIFICATE CHAIN"</string>
+    <string name="waex_ui_cert_leaf" formatted="false">"Leaf (your device key)"</string>
+    <string name="waex_ui_cert_intermediate" formatted="false">"Intermediate"</string>
+    <string name="waex_ui_cert_root" formatted="false">"Root"</string>
+    <string name="waex_ui_cert_subject" formatted="false">"Subject"</string>
+    <string name="waex_ui_cert_issuer" formatted="false">"Issuer"</string>
+    <string name="waex_ui_cert_serial" formatted="false">"Serial"</string>
+    <string name="waex_ui_cert_valid" formatted="false">"Valid"</string>
+    <string name="waex_ui_cert_key" formatted="false">"Key"</string>
+    <string name="waex_ui_no_attestation_chain" formatted="false">"This device did not return a hardware attestation chain. The status above was read from system properties."</string>
+    <string name="waex_ui_vb_verified" formatted="false">"Verified"</string>
+    <string name="waex_ui_vb_self_signed" formatted="false">"Self-signed"</string>
+    <string name="waex_ui_vb_unverified" formatted="false">"Unverified"</string>
+    <string name="waex_ui_vb_failed" formatted="false">"Failed"</string>
+    <string name="waex_ui_sec_software" formatted="false">"Software"</string>
+    <string name="waex_ui_sec_tee" formatted="false">"Trusted environment (TEE)"</string>
+    <string name="waex_ui_sec_strongbox" formatted="false">"StrongBox"</string>
+    <string name="waex_ui_module_combinations" formatted="false">"Module combinations"</string>
+    <string name="waex_ui_module_combos_entry" formatted="false">"Recommended module combinations"</string>
+    <string name="waex_ui_module_combos_intro" formatted="false">"Pick one root provider and one Zygisk provider, then add the integrity tools. These are the known-good setups — mixing anything outside them breaks integrity."</string>
+    <string name="waex_ui_combo_recommended" formatted="false">"RECOMMENDED SETUPS"</string>
+    <string name="waex_ui_combo_avoid" formatted="false">"DO NOT COMBINE"</string>
+    <string name="waex_ui_combo_gives" formatted="false">"Gives"</string>
+    <string name="waex_ui_benefit_basic_device" formatted="false">"Basic + Device integrity"</string>
+    <string name="waex_ui_benefit_strong" formatted="false">"Basic + Device + Strong integrity (hardware attestation)"</string>
+    <string name="waex_ui_combo_magisk_device" formatted="false">"Magisk — Device integrity"</string>
+    <string name="waex_ui_combo_magisk_strong" formatted="false">"Magisk — Strong integrity"</string>
+    <string name="waex_ui_combo_ksu_strong" formatted="false">"KernelSU — Strong integrity"</string>
+    <string name="waex_ui_combo_apatch_strong" formatted="false">"APatch — Strong integrity"</string>
+    <string name="waex_ui_combo_whatsapp_note" formatted="false">"WAEX's own keybox already covers WhatsApp in its own process. Tricky Store is only needed if you also want system-wide hardware attestation for other apps."</string>
+    <string name="waex_ui_combo_disclaimer" formatted="false">"These are third-party Magisk / KernelSU / APatch modules. Install them at your own discretion."</string>
+    <string name="waex_ui_avoid_pif_usnf" formatted="false">"Play Integrity Fix + Universal SafetyNet Fix — they hook the same paths and clash. USNF is obsolete; use Play Integrity Fix alone."</string>
+    <string name="waex_ui_avoid_two_zygisk" formatted="false">"Magisk Zygisk + Zygisk Next together — two Zygisk implementations conflict. Enable only one."</string>
+    <string name="waex_ui_avoid_two_root" formatted="false">"Two root providers (e.g. Magisk + KernelSU) — unsupported and causes bootloops."</string>
+    <string name="waex_ui_avoid_bad_keybox" formatted="false">"Tricky Store with an invalid or revoked keybox — Strong integrity fails. Use a valid keybox or leave it off."</string>
+    <string name="waex_ui_avoid_multi_fingerprint" formatted="false">"More than one fingerprint spoofer — fingerprints collide and Device integrity fails."</string>
 </resources>

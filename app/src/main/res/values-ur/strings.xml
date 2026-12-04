@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">ٹاسکر انٹیگریشن گائیڈ</string>
     <string name="title_tasker_history">ٹاسکر پر عملدرآمد کی تاریخ</string>
     <string name="title_audio_ai_summary">آڈیو اور اے آئی کا خلاصہ</string>
-    <string name="title_bootloader_spoofer">بوٹ لوڈر سپوفر</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">نظام صحت</string>
     <string name="title_changelog">چینج لاگ</string>
     <string name="title_per_contact_privacy">فی رابطہ رازداری</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">تصدیق شدہ واٹس ایپ اور ڈبلیو اے بزنس ورژنز اور وائلڈ کارڈز کا نظم کریں۔</string>
     <string name="feat_bypass_version_check_title">ورژن چیک کو غیر فعال کریں۔</string>
     <string name="feat_bypass_version_check_desc">واٹس ایپ کے معاون ورژن چیک کو غیر فعال کر دیتا ہے۔</string>
-    <string name="feat_bootloader_spoofer_title">بوٹ لوڈر سپوفر</string>
-    <string name="feat_bootloader_spoofer_desc">واٹس ایپ کی سالمیت کی جانچ کے لیے سپوف کی تصدیق شدہ بوٹ کی تصدیق</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">WhatsApp کی سالمیت کی جانچ پاس کرنے کے لیے منظم یا کسٹم Keybox استعمال کریں</string>
     <string name="feat_license_verification_title">لائسنس کی تصدیق اور چالو کرنا</string>
     <string name="feat_license_verification_desc">لائسنس کی کلید کے اندراج اور توثیق کا انتظام کرتا ہے۔</string>
     <string name="feat_pro_features_unlock_title">پرو فیچر مینجمنٹ</string>

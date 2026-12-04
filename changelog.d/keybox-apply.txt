@@ -1,0 +1,6 @@
+[Fixes]
+- The keybox now applies in release and tester builds, not only debug ones, so
+  WhatsApp integrity checks use it as intended.
+[Improvements]
+- The feature is now presented as "Keybox" with a managed (cloud) keybox by
+  default and the option to import a custom one.

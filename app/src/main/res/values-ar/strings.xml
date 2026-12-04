@@ -89,7 +89,7 @@
     <string name="title_tasker_guide">دليل تكامل تاسكر</string>
     <string name="title_tasker_history">تاريخ تنفيذ تاسكر</string>
     <string name="title_audio_ai_summary">ملخص الصوت والذكاء الاصطناعي</string>
-    <string name="title_bootloader_spoofer">أداة تحميل الإقلاع المزعجة</string>
+    <string name="title_bootloader_spoofer">Keybox &amp; Bootloader</string>
     <string name="title_system_health">صحة النظام</string>
     <string name="title_changelog">سجل التغيير</string>
     <string name="title_per_contact_privacy">الخصوصية لكل جهة اتصال</string>
@@ -272,8 +272,8 @@
     <string name="feat_supported_versions_desc">إدارة إصدارات وأحرف البدل الخاصة بـ WhatsApp وWA Business</string>
     <string name="feat_bypass_version_check_title">تعطيل التحقق من الإصدار</string>
     <string name="feat_bypass_version_check_desc">تعطيل التحقق من الإصدار المدعوم لتطبيق WhatsApp</string>
-    <string name="feat_bootloader_spoofer_title">أداة تحميل الإقلاع المزعجة</string>
-    <string name="feat_bootloader_spoofer_desc">شهادة تمهيد مزيفة للتحقق من سلامة WhatsApp</string>
+    <string name="feat_bootloader_spoofer_title">Keybox &amp; Bootloader</string>
+    <string name="feat_bootloader_spoofer_desc">استخدم Keybox مُدار أو مخصّص لاجتياز فحوصات سلامة WhatsApp</string>
     <string name="feat_license_verification_title">التحقق من الترخيص وتفعيله</string>
     <string name="feat_license_verification_desc">يدير إدخال مفتاح الترخيص والتحقق من صحته</string>
     <string name="feat_pro_features_unlock_title">إدارة الميزات الاحترافية</string>

@@ -1,0 +1,3 @@
+[Improvements]
+- "Remove Meta AI" removes more Meta AI features, including search, voice and
+  image generation.

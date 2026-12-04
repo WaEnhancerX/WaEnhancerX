@@ -1,0 +1,9 @@
+[Added]
+- A bootloader status card on the Keybox & Bootloader screen that reads your
+  device's real verified-boot state through hardware key attestation, and opens
+  a full report of the boot state and the attestation certificate chain.
+- A recommended module combinations guide that lists the known-good root,
+  Zygisk and integrity module setups and flags the combinations to avoid.
+
+[Improvements]
+- Renamed the feature to "Keybox & Bootloader".

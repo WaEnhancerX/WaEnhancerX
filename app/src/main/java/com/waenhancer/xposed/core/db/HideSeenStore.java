@@ -40,6 +40,31 @@ public class HideSeenStore extends SQLiteOpenHelper {
         }
     }
 
+    /**
+     * Notified whenever a message's receipt state changes, so a live indicator (Seen Trace) can
+     * flip a bound bubble without re-querying. Fired on the store's writer thread; the listener
+     * is responsible for hopping to the main thread before touching views.
+     */
+    public interface ReceiptChangeListener {
+        void onReceiptChanged(String jid, String messageId, int type, boolean sent);
+    }
+
+    private static volatile ReceiptChangeListener changeListener;
+
+    public static void setChangeListener(@Nullable ReceiptChangeListener listener) {
+        changeListener = listener;
+    }
+
+    private static void notifyChange(String jid, String messageId, int type, boolean sent) {
+        ReceiptChangeListener listener = changeListener;
+        if (listener == null || jid == null || messageId == null) return;
+        try {
+            listener.onReceiptChanged(jid, messageId, type, sent);
+        } catch (Throwable ignored) {
+            HookErrors.swallowed("HideSeenStore", ignored);
+        }
+    }
+
     private HideSeenStore(Context context) {
         super(context.getApplicationContext(), DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -122,7 +147,10 @@ public class HideSeenStore extends SQLiteOpenHelper {
                         values.put("read", 0);
                         values.put("created_at", now);
                         if (participant != null) values.put("participant", participant);
-                        db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                        long rowId = db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                        // Only a newly tracked message is withheld; an existing row might already
+                        // be sent, and must not be flipped back to "owed" on the indicator.
+                        if (rowId >= 0) notifyChange(chat, id, TYPE_READ, false);
                         if (participant != null) {
                             ContentValues sender = new ContentValues();
                             sender.put("participant", participant);
@@ -149,6 +177,7 @@ public class HideSeenStore extends SQLiteOpenHelper {
                 for (String id : messageIds) {
                     if (id == null || id.isEmpty()) continue;
                     db.update(TABLE_NAME, values, "jid=? AND message_id=?", new String[]{chat, id});
+                    notifyChange(chat, id, TYPE_READ, sent);
                 }
             } catch (Throwable ignored) { HookErrors.swallowed("HideSeenStore", ignored); }
         });
@@ -218,6 +247,7 @@ public class HideSeenStore extends SQLiteOpenHelper {
                 updateValues.put("read", isViewedInt);
             }
             db.update(TABLE_NAME, updateValues, "jid=? AND message_id=?", new String[]{jid, messageId});
+            notifyChange(jid, messageId, type, viewed);
         } catch (Throwable ignored) { HookErrors.swallowed("HideSeenStore", ignored); }
     }
 
@@ -245,6 +275,7 @@ public class HideSeenStore extends SQLiteOpenHelper {
                 updateValues.put("read", isViewedInt);
             }
             int rows = db.update(TABLE_NAME, updateValues, "jid=? AND message_id=?", new String[]{jid, messageId});
+            if (rows > 0) notifyChange(jid, messageId, type, viewed);
             return rows > 0;
         } catch (Throwable ignored) {
             return false;
